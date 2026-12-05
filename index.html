@@ -239,7 +239,7 @@
   </div>
 
   <!-- ====================================================================== -->
-  <!-- 新增／編輯外設對話框                                                    -->
+  <!-- 新增／編輯外設對話框（依分類精簡常用欄位 + 鍵盤多內膽結構化框架）       -->
   <!-- ====================================================================== -->
   <dialog id="editor" aria-labelledby="editor-title">
     <form id="record-form" novalidate>
@@ -251,10 +251,11 @@
         <button type="button" id="close" class="btn-icon" aria-label="關閉">✕</button>
       </div>
 
+      <!-- 核心基本資料（最常用） -->
       <div class="form-grid">
         <label class="wide">
           <span>套件／外設名稱</span>
-          <input name="name" maxlength="150" required placeholder="例如：Neo80" />
+          <input name="name" maxlength="150" required placeholder="例如：F1-88 / TGR Jane / Neo80" />
         </label>
 
         <label>
@@ -274,6 +275,11 @@
         </label>
 
         <label>
+          <span>顏色／外觀版本</span>
+          <input name="color" maxlength="100" placeholder="例如：重陽銀／陽極黑銅底（同款異色請填這欄區分）" />
+        </label>
+
+        <label id="status-field">
           <span>狀態</span>
           <select name="status">
             <option value="owned">已入手</option>
@@ -286,22 +292,12 @@
           </select>
         </label>
 
-        <label>
-          <span>購買／下單日</span>
-          <input name="purchase_date" type="date" />
-        </label>
-
-        <label>
-          <span>顏色</span>
-          <input name="color" maxlength="100" placeholder="例如：奶白／銀色" />
-        </label>
-
-        <label>
-          <span>商品總價</span>
+        <label id="price-field">
+          <span id="price-label">商品總價</span>
           <input name="price" type="number" min="0" max="10000000000" step="0.01" placeholder="未知可留空" />
         </label>
 
-        <label>
+        <label id="currency-field">
           <span>幣別</span>
           <select name="currency">
             <option value="UNK">未確認</option>
@@ -313,52 +309,38 @@
           </select>
         </label>
 
-        <label>
+        <label id="quantity-main-field" hidden>
           <span>數量</span>
-          <input name="quantity" type="number" min="0" max="1000000" step="1" placeholder="未知可留空" />
+          <input id="quantity-main" type="number" min="0" max="1000000" step="1" placeholder="例如：90" />
         </label>
 
-        <label>
+        <label id="inventory-main-field" hidden>
           <span>使用／借用狀況</span>
-          <input name="inventory_status" maxlength="200" placeholder="例如：使用中、借給某人" />
+          <input id="inventory-main" maxlength="200" placeholder="例如：使用中、在庫、借給某人" />
         </label>
+      </div>
 
-        <label>
-          <span>已付款</span>
-          <input name="paid" type="number" min="0" max="10000000000" step="0.01" placeholder="訂金或實付款" />
-        </label>
+      <!-- 鍵盤專屬：多內膽結構化框架（自動生成 B 站資訊欄文字 + 各內膽獨立影片） -->
+      <section id="builds-section" class="builds-section" hidden>
+        <div class="builds-section-head">
+          <div>
+            <h3>內膽配置框架</h3>
+            <p class="muted">每組內膽可填獨立配置與 B 站影片，並即時產生可直接框選／複製的 B 站資訊欄格式。</p>
+          </div>
+          <button type="button" id="add-build" class="btn btn-outline btn-sm">＋ 新增內膽</button>
+        </div>
+        <div id="builds-list" class="builds-list"></div>
+      </section>
 
-        <div class="hint">總價與已付款分開記錄，避免把訂金誤當商品總價。</div>
-
-        <label>
-          <span>原始預計出貨日</span>
-          <input name="original_eta" type="date" />
-          <small>作為延期基準；更正會保留歷程</small>
-        </label>
-
-        <label>
-          <span>最新預計出貨日</span>
-          <input name="current_eta" type="date" />
-          <small>未知可留空；修改後會記錄歷程</small>
-        </label>
-
-        <label>
-          <span>實際出貨日</span>
-          <input name="shipped_date" type="date" />
-        </label>
-
-        <label>
-          <span>實際到貨日</span>
-          <input name="received_date" type="date" />
-        </label>
-
-        <label class="wide">
-          <span>配置</span>
+      <!-- 非鍵盤通用配置與主要連結 -->
+      <div class="form-grid form-grid-secondary">
+        <label class="wide" id="plain-config-field" hidden>
+          <span>配置／規格說明</span>
           <textarea
             name="configuration"
-            maxlength="2000"
+            maxlength="4000"
             rows="3"
-            placeholder="軸體、鍵帽、定位板、PCB、配列、填充…"
+            placeholder="軸體潤滑、彈簧克數、改裝或規格紀錄…"
           ></textarea>
         </label>
 
@@ -373,7 +355,7 @@
           <small>只顯示連結，點擊後另開分頁；不載入圖片，不更改硬碟權限。</small>
         </label>
 
-        <label class="wide">
+        <label class="wide" id="single-video-field" hidden>
           <span>B 站開箱影片</span>
           <input
             name="video_url"
@@ -383,28 +365,79 @@
           />
         </label>
 
-        <label class="wide">
-          <span>文章／其他參考連結</span>
-          <input name="reference_url" type="url" maxlength="1500" placeholder="https://…" />
-        </label>
-
-        <label class="wide">
+        <label class="wide" id="notes-main-field">
           <span>備註</span>
           <textarea
             name="notes"
             maxlength="4000"
-            rows="3"
+            rows="2"
             placeholder="商家、運費、延期公告或其他紀錄"
           ></textarea>
         </label>
       </div>
+
+      <!-- 低頻欄位折疊區（平常不佔版面；預購／已出貨或已有資料時自動展開） -->
+      <details id="more-fields" class="more-fields">
+        <summary id="more-fields-summary">更多選填欄位（購買日／已付款／預購出貨排程／其他連結）</summary>
+        <div class="form-grid more-fields-grid">
+          <label id="inventory-extra-field">
+            <span>使用／借用狀況</span>
+            <input name="inventory_status" maxlength="200" placeholder="例如：使用中、借給某人" />
+          </label>
+
+          <label id="quantity-extra-field">
+            <span>數量</span>
+            <input name="quantity" type="number" min="0" max="1000000" step="1" placeholder="未知可留空" />
+          </label>
+
+          <label id="purchase-date-field">
+            <span>購買／下單日</span>
+            <input name="purchase_date" type="date" />
+          </label>
+
+          <label id="paid-field">
+            <span>已付款</span>
+            <input name="paid" type="number" min="0" max="10000000000" step="0.01" placeholder="訂金或實付款（不可大於總價）" />
+          </label>
+
+          <label id="original-eta-field">
+            <span>原始預計出貨日</span>
+            <input name="original_eta" type="date" />
+            <small>作為延期基準；更正會保留歷程</small>
+          </label>
+
+          <label id="current-eta-field">
+            <span>最新預計出貨日</span>
+            <input name="current_eta" type="date" />
+            <small>修改後會自動記錄歷程</small>
+          </label>
+
+          <label id="shipped-date-field">
+            <span>實際出貨日</span>
+            <input name="shipped_date" type="date" />
+          </label>
+
+          <label id="received-date-field">
+            <span>實際到貨日</span>
+            <input name="received_date" type="date" />
+          </label>
+
+          <label class="wide" id="reference-url-field">
+            <span>文章／其他參考連結</span>
+            <input name="reference_url" type="url" maxlength="1500" placeholder="https://…" />
+          </label>
+        </div>
+      </details>
 
       <div id="history" class="history"></div>
       <p id="form-error" class="form-error" role="alert" hidden></p>
 
       <div class="dialog-actions">
         <button type="button" id="delete" class="btn btn-danger-ghost btn-sm">刪除紀錄</button>
-        <button type="submit" id="save" class="btn btn-primary btn-sm">儲存紀錄</button>
+        <div class="dialog-actions-right">
+          <button type="button" id="clone-colorway" class="btn btn-outline btn-sm" hidden>＋ 新增同款異色</button>
+          <button type="submit" id="save" class="btn btn-primary btn-sm">儲存紀錄</button>
+        </div>
       </div>
     </form>
   </dialog>

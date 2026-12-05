@@ -55,7 +55,7 @@ service cloud.firestore {
           'purchase_date', 'original_eta', 'current_eta', 'shipped_date',
           'received_date', 'video_url', 'reference_url', 'image_url',
           'revision', 'created_at', 'updated_at', 'eta_history',
-          'source', 'source_cells', 'price_breakdown', 'import_warnings'
+          'builds', 'source', 'source_cells', 'price_breakdown', 'import_warnings'
         ])
         && isStrLen(data.id, 1, 100)
         && data.id == recordId
@@ -63,7 +63,7 @@ service cloud.firestore {
         && isStrLen(data.category, 0, 50)
         && data.status in ['preorder', 'shipped', 'owned', 'cancelled', 'sold', 'borrowed', 'lent', 'unknown']
         && isStrLen(data.color, 0, 100)
-        && isStrLen(data.configuration, 0, 2000)
+        && isStrLen(data.configuration, 0, 4000)
         && isStrLen(data.notes, 0, 4000)
         && data.currency in ['UNK', 'TWD', 'CNY', 'USD', 'JPY', 'HKD']
         && isAmountOrNull(data.price)
@@ -88,6 +88,7 @@ service cloud.firestore {
         && isStrLen(data.updated_at, 10, 64)
         && data.eta_history is list
         && data.eta_history.size() <= 1000
+        && (!('builds' in data) || (data.builds is list && data.builds.size() <= 20))
         && (!('source' in data) || data.source is map)
         && (!('source_cells' in data) || data.source_cells is map)
         && (!('price_breakdown' in data) || data.price_breakdown is map)

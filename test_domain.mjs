@@ -3,6 +3,9 @@ import {
   categoryGroup,
   matchesCategory,
   displayConfiguration,
+  parseLegacyConfiguration,
+  formatBuildForBilibili,
+  formatBuildsText,
   dayDiff,
   eta,
   money,
@@ -177,4 +180,65 @@ assert.equal(imported[0].id, "imp_1");
 assert.equal(imported[0].revision, 1);
 assert.equal(imported[0].image_url, "");
 
-console.log("All domain, validation, cost, URL, revision, and import tests passed!");
+// 8. Multi-build parsing, Bilibili formatting, and per-build video validation
+const legacyMulti = parseLegacyConfiguration({
+  category: "借用鍵盤",
+  name: "TGR Jane",
+  video_url: "https://www.bilibili.com/video/BV1111111111",
+  configuration:
+    "套件：TGR Jane 銀\n鍵帽：GMK WoB\n軸體：HG黑\n定位板：PC定\nPCB：熱插拔\n\n套件：TGR Jane 銀\n鍵帽：GMK WoB\n軸體：HG黑\n定位板：鋁定\nPCB：焊接",
+});
+assert.equal(legacyMulti.length, 2);
+assert.equal(legacyMulti[0].plate, "PC定");
+assert.equal(legacyMulti[0].video_url, "https://www.bilibili.com/video/BV1111111111");
+assert.equal(legacyMulti[1].plate, "鋁定");
+assert.equal(legacyMulti[1].pcb, "焊接");
+assert.equal(
+  formatBuildForBilibili(legacyMulti[1]),
+  "套件：TGR Jane 銀\n鍵帽：GMK WoB\n軸體：HG黑\n定位板：鋁定\nPCB：焊接"
+);
+
+const validatedMulti = validateRecord({
+  name: "OF1-60",
+  category: "鍵盤套件",
+  status: "owned",
+  currency: "TWD",
+  builds: [
+    {
+      label: "內膽 1",
+      kit: "OF1-60",
+      keycap: "GMK Ishtar",
+      switch: "HG 黑",
+      plate: "鋁定",
+      pcb: "焊接",
+      video_url: "https://www.bilibili.com/video/BV1aaaa11111",
+    },
+    {
+      label: "內膽 2",
+      kit: "OF1-60",
+      keycap: "DCS Red Alert",
+      switch: "TTblue",
+      plate: "PC 定",
+      pcb: "熱插拔",
+      video_url: "https://b23.tv/xyz123",
+    },
+  ],
+});
+assert.equal(validatedMulti.builds.length, 2);
+assert.equal(validatedMulti.video_url, "https://www.bilibili.com/video/BV1aaaa11111");
+assert.ok(validatedMulti.configuration.includes("內膽 1") && validatedMulti.configuration.includes("內膽 2"));
+assert.ok(formatBuildsText(validatedMulti.builds).includes("DCS Red Alert"));
+
+assert.throws(
+  () =>
+    validateRecord({
+      name: "Bad Build Video",
+      category: "鍵盤套件",
+      status: "owned",
+      currency: "TWD",
+      builds: [{ kit: "Test", video_url: "javascript:alert(1)" }],
+    }),
+  /內膽影片連結/
+);
+
+console.log("All domain, validation, cost, URL, revision, import, and multi-build tests passed!");

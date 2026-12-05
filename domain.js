@@ -1,9 +1,10 @@
 /**
  * ============================================================================
- * 藏鍵 Peripheral Ledger — 純網域邏輯與資料驗證模組 (domain.js)
+ * 藏鍵 Peripheral Ledger — 純網域邏輯、內膽配置解析與資料驗證模組 (domain.js)
  * ============================================================================
  * - 零 DOM / Firebase 依賴，同時供前端瀏覽器與 Node.js 自動化測試匯入
- * - 完整對應原專案 PROJECT.md 規則與 server.py 驗證條件
+ * - 支援多內膽結構化框架（builds）、各內膽獨立 B 站影片、B 站資訊欄格式輸出，
+ *   並 100% 向下相容舊版純文字 configuration（含借用鍵盤 D→PCB / E→定位板）
  */
 
 export const STATUS_LABELS = Object.freeze({
@@ -40,6 +41,37 @@ export const COST_PART_NAMES = Object.freeze({
   額外配件價格: "額外配件",
 });
 
+/**
+ * 鍵盤內膽結構化欄位定義（順序對應 B 站資訊欄常用排版）
+ */
+export const BUILD_FIELDS = Object.freeze([
+  { key: "kit", label: "套件", placeholder: "例如：OF1-60 / TGR Jane" },
+  { key: "keycap", label: "鍵帽", placeholder: "例如：GMK WoB / DCS Red Alert" },
+  { key: "switch", label: "軸體", placeholder: "例如：22 三腳 HG 黑" },
+  { key: "plate", label: "定位板", placeholder: "例如：鋁定 / PC 定 / 半鋼" },
+  { key: "stabilizer", label: "衛星軸", placeholder: "例如：Knight V4 / K4" },
+  { key: "pcb", label: "PCB", placeholder: "例如：原廠熱插拔 / 焊接 PCB" },
+  { key: "foam", label: "填充", placeholder: "例如：底棉 / 防靜電膜 / 無棉" },
+  { key: "mount", label: "結構", placeholder: "例如：Top / O-ring / 矽膠粒" },
+  { key: "switch_recipe", label: "軸體配方", placeholder: "選填，例如：3204 + 63.5g 彈簧" },
+  { key: "extra", label: "配重／其他", placeholder: "選填，如配重、個性鍵帽或額外配件" },
+]);
+
+const BUILD_FIELD_LIMITS = Object.freeze({
+  label: 40,
+  kit: 150,
+  keycap: 200,
+  switch: 200,
+  switch_recipe: 200,
+  plate: 150,
+  stabilizer: 150,
+  pcb: 150,
+  foam: 150,
+  mount: 150,
+  extra: 500,
+  video_url: 1000,
+});
+
 const BORROWED_COLUMN_NAMES = Object.freeze({
   C: "配重",
   D: "PCB",
@@ -55,7 +87,7 @@ const STRING_FIELD_LIMITS = Object.freeze({
   name: 150,
   category: 50,
   color: 100,
-  configuration: 2000,
+  configuration: 4000,
   notes: 4000,
   currency: 3,
   video_url: 1000,
@@ -115,6 +147,220 @@ export function displayConfiguration(record) {
   );
 }
 
+// ============================================================================
+// 多內膽結構化框架（Builds）解析、格式化與驗證
+// ============================================================================
+export function createEmptyBuild(kit = "", label = "") {
+  return {
+    label,
+    kit,
+    keycap: "",
+    switch: "",
+    switch_recipe: "",
+    plate: "",
+    stabilizer: "",
+    pcb: "",
+    foam: "",
+    mount: "",
+    extra: "",
+    video_url: "",
+  };
+}
+
+export function isBuildEmpty(build) {
+  if (!build || typeof build !== "object") return true;
+  return Object.keys(BUILD_FIELD_LIMITS).every((k) => {
+    if (k === "label") return true;
+    return !String(build[k] || "").trim();
+  });
+}
+
+const LEGACY_KEY_MAP = Object.freeze({
+  套件: "kit",
+  鍵帽: "keycap",
+  搭配鍵帽: "keycap",
+  軸體: "switch",
+  搭配軸體: "switch",
+  軸體配方: "switch_recipe",
+  定位板: "plate",
+  衛星軸: "stabilizer",
+  pcb: "pcb",
+  填充: "foam",
+  結構: "mount",
+});
+
+const BUILD_HEADER_RE = /^(?:[內内][膽胆]\s*\d*.*|第[一二三四五六七八九十\d]+[個个]?[內内][膽胆].*|build\s*\d+.*)$/i;
+
+function hasBuildContent(build) {
+  return BUILD_FIELDS.some((f) => Boolean(build[f.key]));
+}
+
+/**
+ * 將舊版純文字 configuration 解析為結構化 builds 陣列（不遺失任何原始行）
+ */
+export function parseLegacyConfiguration(record) {
+  const text = displayConfiguration(record || {}).trim();
+  if (!text) {
+    const initial = createEmptyBuild(record?.name || "");
+    if (record?.video_url) initial.video_url = record.video_url;
+    return [initial];
+  }
+
+  const lines = text.split(/\r?\n/);
+  const builds = [];
+  let current = createEmptyBuild();
+
+  const pushCurrent = () => {
+    if (hasBuildContent(current) || current.label) {
+      builds.push(current);
+      current = createEmptyBuild();
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    // 偵測「內膽1 / 第二個內膽」等獨立標題行
+    if (BUILD_HEADER_RE.test(line) && !line.includes("：") && !line.includes(":")) {
+      pushCurrent();
+      current.label = line;
+      continue;
+    }
+
+    const sepMatch = /^([^：:]{1,20})[：:]\s*(.*)$/.exec(line);
+    if (sepMatch) {
+      const rawKey = sepMatch[1].trim();
+      const val = sepMatch[2].trim();
+      const mapped = LEGACY_KEY_MAP[rawKey.toLowerCase()] || LEGACY_KEY_MAP[rawKey];
+
+      if (mapped) {
+        // 若同一個內膽已經填過「套件」或已經填過重複的核心欄位（例如鍵帽/軸體且已有 PCB），自動切分新內膽
+        if (
+          (mapped === "kit" && hasBuildContent(current)) ||
+          (current[mapped] && (mapped === "keycap" || mapped === "switch" || mapped === "pcb"))
+        ) {
+          pushCurrent();
+        }
+        current[mapped] = current[mapped] ? `${current[mapped]} / ${val}` : val;
+        continue;
+      }
+    }
+
+    // 保留無法映射之原始欄位（如配重、個性鍵帽、額外配件、備註行）於 extra，絕不遺失
+    current.extra = current.extra ? `${current.extra}\n${line}` : line;
+  }
+
+  pushCurrent();
+
+  if (!builds.length) {
+    builds.push(createEmptyBuild(record?.name || ""));
+  }
+
+  if (record?.video_url && !builds[0].video_url) {
+    builds[0].video_url = record.video_url;
+  }
+  return builds;
+}
+
+/**
+ * 取得鍵盤的結構化內膽列表（優先讀取已儲存 builds，否則自動解析舊版 configuration）
+ */
+export function getRecordBuilds(record) {
+  if (Array.isArray(record?.builds) && record.builds.length > 0) {
+    return record.builds.map((b) => {
+      const normalized = createEmptyBuild();
+      for (const key of Object.keys(BUILD_FIELD_LIMITS)) {
+        normalized[key] = typeof b?.[key] === "string" ? b[key].trim() : "";
+      }
+      return normalized;
+    });
+  }
+  return parseLegacyConfiguration(record);
+}
+
+/**
+ * 將單一內膽格式化為可直接貼至 B 站影片資訊欄的純淨文字
+ */
+export function formatBuildForBilibili(build) {
+  if (!build || typeof build !== "object") return "";
+  const lines = [];
+  const ordered = [
+    ["kit", "套件"],
+    ["keycap", "鍵帽"],
+    ["switch", "軸體"],
+    ["switch_recipe", "軸體配方"],
+    ["plate", "定位板"],
+    ["stabilizer", "衛星軸"],
+    ["pcb", "PCB"],
+    ["foam", "填充"],
+    ["mount", "結構"],
+  ];
+  for (const [key, label] of ordered) {
+    const val = String(build[key] || "").trim();
+    if (val) lines.push(`${label}：${val}`);
+  }
+  const extra = String(build.extra || "").trim();
+  if (extra) {
+    for (const rawLine of extra.split(/\r?\n/)) {
+      const ln = rawLine.trim();
+      if (!ln) continue;
+      lines.push(ln.includes("：") || ln.includes(":") ? ln : `其他：${ln}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+/**
+ * 將多組內膽合併為完整純文字（用於「複製全部」與同步儲存至 configuration 供搜尋）
+ */
+export function formatBuildsText(builds) {
+  if (!Array.isArray(builds) || !builds.length) return "";
+  const nonEmpty = builds.filter((b) => !isBuildEmpty(b));
+  if (!nonEmpty.length) return "";
+  if (nonEmpty.length === 1) {
+    return formatBuildForBilibili(nonEmpty[0]);
+  }
+  return nonEmpty
+    .map((b, idx) => {
+      const title = (b.label || "").trim() || `內膽 ${idx + 1}`;
+      const body = formatBuildForBilibili(b);
+      return body ? `${title}\n${body}` : title;
+    })
+    .join("\n\n");
+}
+
+export function validateBuilds(rawBuilds) {
+  if (rawBuilds === undefined || rawBuilds === null) return undefined;
+  if (!Array.isArray(rawBuilds) || rawBuilds.length > 20) {
+    throw new Error("內膽配置最多支援 20 組");
+  }
+  const clean = [];
+  for (const item of rawBuilds) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new Error("內膽配置格式不正確");
+    }
+    const build = createEmptyBuild();
+    for (const [field, limit] of Object.entries(BUILD_FIELD_LIMITS)) {
+      const val = item[field] === undefined ? "" : item[field];
+      if (typeof val !== "string" || val.length > limit) {
+        throw new Error(`內膽欄位 ${field} 格式或長度不正確`);
+      }
+      build[field] = val.trim();
+    }
+    if (build.video_url && !isValidVideoUrl(build.video_url)) {
+      throw new Error("內膽影片連結須為 HTTPS 的 bilibili.com 或 b23.tv 網址");
+    }
+    if (!isBuildEmpty(build)) {
+      clean.push(build);
+    }
+  }
+  return clean;
+}
+
+// ============================================================================
+// 日期、倒數、金額與整把鍵盤花費計算
+// ============================================================================
 export function todayTaipei(now = new Date()) {
   return new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Taipei",
@@ -204,6 +450,9 @@ export function keyboardCosts(record) {
   return { rows, total };
 }
 
+// ============================================================================
+// URL / 日期 / 紀錄整體驗證
+// ============================================================================
 export function isValidIsoDate(str) {
   if (typeof str !== "string") return false;
   const match = ISO_DATE_RE.exec(str);
@@ -353,6 +602,23 @@ export function validateRecord(raw) {
   } else {
     result.quantity = null;
   }
+
+  if (raw.builds !== undefined) {
+    const cleanBuilds = validateBuilds(raw.builds);
+    if (cleanBuilds && cleanBuilds.length > 0) {
+      result.builds = cleanBuilds;
+      const syncedText = formatBuildsText(cleanBuilds);
+      if (syncedText.length > STRING_FIELD_LIMITS.configuration) {
+        throw new Error("內膽配置總字數超過上限（4000 字）");
+      }
+      result.configuration = syncedText;
+      const firstVideo = cleanBuilds.find((b) => b.video_url)?.video_url || "";
+      result.video_url = firstVideo;
+    } else {
+      result.builds = [];
+    }
+  }
+
   return result;
 }
 
@@ -367,6 +633,9 @@ export function buildSavedRecord(validated, oldRecord, recordId, nowIso = new Da
         next[key] = oldRecord[key];
       }
     }
+  }
+  if (Array.isArray(next.builds) && next.builds.length === 0) {
+    delete next.builds;
   }
   next.id = recordId;
   next.revision = oldRecord ? oldRecord.revision + 1 : 1;
@@ -439,6 +708,9 @@ export function prepareImportRecords(payload, idGenerator, nowIso = new Date().t
         to: event.to,
         at: event.at,
       });
+    }
+    if (Array.isArray(record.builds) && record.builds.length === 0) {
+      delete record.builds;
     }
     record.id = idGenerator();
     record.revision = 1;

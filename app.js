@@ -8,8 +8,8 @@
  *     2. 前端二次核對 `user.uid === OWNER_UID`，非本人立即 `signOut` 並清空資料
  *     3. 雲端 `firestore.rules` 強制鎖定唯一 UID 讀寫 `peripheral_records`
  * - 零 innerHTML / outerHTML / insertAdjacentHTML，全面採用安全 DOM API
- * - 保留原 PROJECT.md 全部分類、借用鍵盤、Google 硬碟連結、B 站連結、
- *   整把鍵盤花費明細、台北日曆日倒數、revision 樂觀鎖與 eta_history 規則
+ * - 支援精簡動態表單、鍵盤多內膽結構化框架、各內膽獨立 B 站影片、一鍵複製／自由框選
+ *   B 站資訊欄文字、以及一鍵新增「同款異色（計為獨立鍵盤）」
  */
 
 import {
@@ -26,9 +26,15 @@ import {
   STATUS_LABELS,
   GROUP_LABELS,
   COST_PART_NAMES,
+  BUILD_FIELDS,
   categoryGroup,
   matchesCategory,
   displayConfiguration,
+  createEmptyBuild,
+  isBuildEmpty,
+  getRecordBuilds,
+  formatBuildForBilibili,
+  formatBuildsText,
   todayTaipei,
   eta,
   money,
@@ -51,10 +57,12 @@ const $ = (selector) => document.querySelector(selector);
 let fb = null; // { auth, db, authMod, fsMod }
 let records = [];
 let editing = null;
+let editingBuilds = [];
 let toastTimer = null;
 let activeGroup = "all";
 let keyboardSection = "regular";
 let keycapSection = "regular";
+const cardBuildSelection = new Map();
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -90,9 +98,28 @@ function toast(text) {
   }, 4500);
 }
 
+async function copyText(text, successMsg = "已複製，可直接貼至 B 站資訊欄") {
+  if (!text) {
+    toast("目前沒有可複製的內容");
+    return;
+  }
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      toast(successMsg);
+      return;
+    }
+  } catch {
+    // 退回至手動框選提示
+  }
+  toast("瀏覽器未授權剪貼簿，請直接用滑鼠框選文字複製");
+}
+
 function clearPrivateState() {
   records = [];
   editing = null;
+  editingBuilds = [];
+  cardBuildSelection.clear();
   const container = $("#records");
   if (container) container.replaceChildren();
   const dialog = $("#editor");
@@ -159,6 +186,13 @@ function assertOwnerSession() {
   if (!fb || !fb.auth.currentUser || fb.auth.currentUser.uid !== OWNER_UID) {
     throw new Error("未通過擁有者身分驗證，請重新登入");
   }
+}
+
+function formatFirestoreError(err, fallback) {
+  if (err?.code === "permission-denied") {
+    return "Firestore 權限被拒：請確認已將最新版 firestore.rules 貼入 Firebase Console 發佈。";
+  }
+  return err?.message || fallback;
 }
 
 // ============================================================================
@@ -303,6 +337,113 @@ function createKeyboardCostsSection(record) {
   return section;
 }
 
+/**
+ * 渲染鍵盤卡片上的「可框選／可一鍵複製」多內膽區塊與各內膽獨立 B 站影片
+ */
+function createKeyboardBuildsBlock(record) {
+  const rawBuilds = getRecordBuilds(record).filter((b) => !isBuildEmpty(b));
+  if (!rawBuilds.length) return { node: null, singleVideoUrl: safeExternalUrl(record.video_url, "video") };
+
+  const wrapper = el("div", undefined, "card-builds");
+
+  if (rawBuilds.length === 1) {
+    const b = rawBuilds[0];
+    const text = formatBuildForBilibili(b);
+    const bar = el("div", undefined, "build-single-bar");
+    bar.append(el("span", b.label || "配置", "build-caption"));
+
+    const copyBtn = el("button", "複製配置", "btn-mini");
+    copyBtn.type = "button";
+    copyBtn.addEventListener("click", () => copyText(text, `已複製「${record.name}」配置，可直接貼到 B 站`));
+    bar.append(copyBtn);
+
+    const textBox = el("div", text, "config build-text");
+    wrapper.append(bar, textBox);
+
+    const videoUrl = safeExternalUrl(b.video_url || record.video_url, "video");
+    return { node: wrapper, singleVideoUrl: videoUrl };
+  }
+
+  // 多組內膽：提供「全部 / 內膽 1 / 內膽 2」切換列，各內膽各自附獨立 B 站影片與複製按鈕
+  let selected = cardBuildSelection.get(record.id) ?? "all";
+  if (selected !== "all" && (typeof selected !== "number" || selected >= rawBuilds.length)) {
+    selected = "all";
+  }
+
+  const tabsBar = el("div", undefined, "build-tabs-bar");
+  const tabsGroup = el("div", undefined, "build-tabs");
+  const itemsHost = el("div", undefined, "build-items");
+
+  const renderVisibleBuilds = () => {
+    itemsHost.replaceChildren();
+    const indices = selected === "all" ? rawBuilds.map((_, i) => i) : [selected];
+    for (const idx of indices) {
+      const b = rawBuilds[idx];
+      const title = b.label || `內膽 ${idx + 1}`;
+      const text = formatBuildForBilibili(b);
+      const vid = safeExternalUrl(b.video_url, "video");
+
+      const item = el("div", undefined, "build-item");
+      const head = el("div", undefined, "build-item-head");
+      head.append(el("span", title, "build-item-title"));
+
+      const right = el("div", undefined, "build-item-tools");
+      if (vid) {
+        const link = el("a", "↗ B 站影片", "build-video-link");
+        link.href = vid;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        right.append(link);
+      }
+
+      const copyOne = el("button", "複製", "btn-mini");
+      copyOne.type = "button";
+      copyOne.addEventListener("click", () => copyText(text, `已複製「${record.name} · ${title}」配置`));
+      right.append(copyOne);
+
+      head.append(right);
+      item.append(head, el("div", text, "config build-text"));
+      itemsHost.append(item);
+    }
+  };
+
+  const tabEntries = [
+    { key: "all", label: `全部 (${rawBuilds.length})` },
+    ...rawBuilds.map((b, idx) => ({ key: idx, label: b.label || `內膽 ${idx + 1}` })),
+  ];
+
+  const tabButtons = [];
+  for (const entry of tabEntries) {
+    const btn = el("button", entry.label, "build-tab");
+    btn.type = "button";
+    btn.setAttribute("aria-pressed", String(entry.key === selected));
+    btn.addEventListener("click", () => {
+      selected = entry.key;
+      cardBuildSelection.set(record.id, selected);
+      for (const pair of tabButtons) {
+        pair.btn.setAttribute("aria-pressed", String(pair.key === selected));
+      }
+      renderVisibleBuilds();
+    });
+    tabButtons.push({ key: entry.key, btn });
+    tabsGroup.append(btn);
+  }
+
+  const copyAllBtn = el("button", "複製全部", "btn-mini");
+  copyAllBtn.type = "button";
+  copyAllBtn.addEventListener("click", () =>
+    copyText(formatBuildsText(rawBuilds), `已複製「${record.name}」全部 ${rawBuilds.length} 組內膽配置`)
+  );
+
+  tabsBar.append(tabsGroup, copyAllBtn);
+  renderVisibleBuilds();
+  wrapper.append(tabsBar, itemsHost);
+
+  const hasPerBuildVideo = rawBuilds.some((b) => Boolean(safeExternalUrl(b.video_url, "video")));
+  const fallbackVideo = hasPerBuildVideo ? null : safeExternalUrl(record.video_url, "video");
+  return { node: wrapper, singleVideoUrl: fallbackVideo };
+}
+
 function render() {
   renderCategoryNav();
 
@@ -312,19 +453,31 @@ function render() {
     records.filter((r) => r.status === "preorder" && eta(r).late).length
   );
 
+  // 計算同款鍵盤不同顏色／版本的總把數（每筆仍計為獨立一把鍵盤）
+  const modelCounts = new Map();
+  for (const r of records) {
+    if (categoryGroup(r.category) !== "keyboard") continue;
+    const key = (r.name || "").trim().toLowerCase();
+    if (!key) continue;
+    modelCounts.set(key, (modelCounts.get(key) || 0) + 1);
+  }
+
   const query = $("#search").value.trim().toLowerCase();
   const status = $("#status-filter").value;
   const activeSection = activeGroup === "keycap" ? keycapSection : keyboardSection;
 
-  const visible = records.filter(
-    (r) =>
-      (!status || r.status === status) &&
-      matchesCategory(r, activeGroup, activeSection) &&
-      [r.name, r.category, r.color, r.configuration, r.notes, r.inventory_status]
-        .join(" ")
-        .toLowerCase()
-        .includes(query)
-  );
+  const visible = records.filter((r) => {
+    if (status && r.status !== status) return false;
+    if (!matchesCategory(r, activeGroup, activeSection)) return false;
+    if (!query) return true;
+    const buildSearch = Array.isArray(r.builds)
+      ? r.builds.map((b) => Object.values(b || {}).join(" ")).join(" ")
+      : "";
+    return [r.name, r.category, r.color, r.configuration, buildSearch, r.notes, r.inventory_status]
+      .join(" ")
+      .toLowerCase()
+      .includes(query);
+  });
 
   const sort = $("#sort").value;
   visible.sort((a, b) => {
@@ -360,17 +513,28 @@ function render() {
   for (const r of visible) {
     const borrowedKeyboard = r.category === "借用鍵盤";
     const group = categoryGroup(r.category);
+    const isKeyboard = group === "keyboard";
     const card = el("article", undefined, `card${borrowedKeyboard ? " borrowed-keyboard" : ""}`);
 
     const top = el("div", undefined, "card-top");
-    const catClass =
-      group === "keyboard"
-        ? "category cat-keyboard"
-        : group === "keycap"
-          ? "category cat-keycap"
-          : "category";
-    top.append(el("span", r.category || "外設", catClass));
+    const topLeft = el("div", undefined, "card-top-left");
+    topLeft.append(el("span", r.category || "外設", "category"));
 
+    if (isKeyboard) {
+      const sameModelCount = modelCounts.get((r.name || "").trim().toLowerCase()) || 0;
+      if (sameModelCount > 1) {
+        const modelBtn = el("button", `同款 ${sameModelCount} 把`, "model-group-pill");
+        modelBtn.type = "button";
+        modelBtn.title = "點擊篩選檢視此款鍵盤的所有顏色與配置";
+        modelBtn.addEventListener("click", () => {
+          $("#search").value = r.name;
+          render();
+        });
+        topLeft.append(modelBtn);
+      }
+    }
+
+    top.append(topLeft);
     if (STATUS_LABELS[r.status]) {
       top.append(el("span", STATUS_LABELS[r.status], `badge ${r.status}`));
     }
@@ -386,8 +550,15 @@ function render() {
       .join(" · ");
     if (colorLine) card.append(el("div", colorLine, "color"));
 
-    const configuration = displayConfiguration(r);
-    if (configuration) card.append(el("div", configuration, "config"));
+    let actionVideoUrl = safeExternalUrl(r.video_url, "video");
+    if (isKeyboard) {
+      const built = createKeyboardBuildsBlock(r);
+      if (built.node) card.append(built.node);
+      actionVideoUrl = built.singleVideoUrl;
+    } else {
+      const configuration = displayConfiguration(r);
+      if (configuration) card.append(el("div", configuration, "config"));
+    }
 
     if (!borrowedKeyboard) {
       const factList = cardFacts(r);
@@ -413,7 +584,7 @@ function render() {
     const links = el("div", undefined, "record-links");
 
     const linkCandidates = [
-      [safeExternalUrl(r.video_url, "video"), "↗ B 站開箱影片"],
+      [actionVideoUrl, "↗ B 站開箱影片"],
       [safeExternalUrl(r.reference_url, "reference"), "↗ 其他連結"],
       [
         ["keyboard", "mouse"].includes(group) ? safeExternalUrl(r.image_url, "image") : null,
@@ -432,11 +603,21 @@ function render() {
 
     if (links.childElementCount) actions.append(links);
 
+    const btnGroup = el("div", undefined, "card-btn-group");
+    if (isKeyboard) {
+      const colorwayBtn = el("button", "＋ 異色", "card-sub-btn");
+      colorwayBtn.type = "button";
+      colorwayBtn.title = "新增同款不同顏色與配置（獨立計為另一把鍵盤）";
+      colorwayBtn.addEventListener("click", () => openNewColorway(r));
+      btnGroup.append(colorwayBtn);
+    }
+
     const editBtn = el("button", "檢視／編輯", "card-edit-btn");
     editBtn.type = "button";
     editBtn.addEventListener("click", () => openEditor(r));
-    actions.append(editBtn);
+    btnGroup.append(editBtn);
 
+    actions.append(btnGroup);
     card.append(actions);
 
     const costs = createKeyboardCostsSection(r);
@@ -447,22 +628,199 @@ function render() {
 }
 
 // ============================================================================
-// 4. 編輯對話框邏輯
+// 4. 動態精簡編輯對話框 + 鍵盤多內膽編輯器
 // ============================================================================
-function updateImageFieldVisibility() {
-  const category = $("#record-form").elements.category.value;
-  $("#image-field").hidden = !["keyboard", "mouse"].includes(categoryGroup(category));
+function defaultKitLabel() {
+  const form = $("#record-form");
+  const name = form.elements.name.value.trim();
+  const color = form.elements.color.value.trim();
+  if (!name) return "";
+  if (color && !name.toLowerCase().includes(color.toLowerCase())) {
+    return `${name} ${color}`;
+  }
+  return name;
 }
 
-function openEditor(record = null) {
+function renderBuildsEditor() {
+  const host = $("#builds-list");
+  host.replaceChildren();
+
+  editingBuilds.forEach((build, index) => {
+    const card = el("div", undefined, "build-editor-card");
+
+    const head = el("div", undefined, "build-editor-head");
+    const labelInput = el("input", undefined, "build-label-input");
+    labelInput.type = "text";
+    labelInput.maxLength = 40;
+    labelInput.value = build.label || "";
+    labelInput.placeholder = editingBuilds.length > 1 ? `內膽 ${index + 1}` : "內膽名稱（單內膽可留空）";
+    labelInput.setAttribute("aria-label", `內膽 ${index + 1} 名稱`);
+    labelInput.addEventListener("input", () => {
+      build.label = labelInput.value;
+    });
+
+    const tools = el("div", undefined, "build-editor-tools");
+    const dupBtn = el("button", "複製此內膽", "btn-mini");
+    dupBtn.type = "button";
+    dupBtn.title = "複製這組配置新增另一組內膽（適合僅更換定位板／軸體／PCB）";
+    dupBtn.addEventListener("click", () => {
+      if (editingBuilds.length >= 20) {
+        toast("單把鍵盤最多支援 20 組內膽");
+        return;
+      }
+      const copy = {
+        ...build,
+        label: `內膽 ${editingBuilds.length + 1}`,
+        video_url: "",
+      };
+      editingBuilds.splice(index + 1, 0, copy);
+      renderBuildsEditor();
+    });
+    tools.append(dupBtn);
+
+    if (editingBuilds.length > 1) {
+      const rmBtn = el("button", "移除", "btn-mini btn-mini-danger");
+      rmBtn.type = "button";
+      rmBtn.addEventListener("click", () => {
+        editingBuilds.splice(index, 1);
+        renderBuildsEditor();
+      });
+      tools.append(rmBtn);
+    }
+
+    head.append(labelInput, tools);
+    card.append(head);
+
+    const grid = el("div", undefined, "build-fields-grid");
+    const previewPre = el("pre", formatBuildForBilibili(build) || "（填寫上方欄位後即時產生 B 站資訊欄文字）", "bilibili-preview");
+
+    const refreshPreview = () => {
+      previewPre.textContent =
+        formatBuildForBilibili(build) || "（填寫上方欄位後即時產生 B 站資訊欄文字）";
+    };
+
+    for (const def of BUILD_FIELDS) {
+      const labelEl = el("label");
+      labelEl.append(el("span", def.label));
+      const input = el("input");
+      input.type = "text";
+      input.maxLength = def.key === "extra" ? 500 : 200;
+      input.placeholder = def.placeholder;
+      input.value = build[def.key] || "";
+      input.addEventListener("input", () => {
+        build[def.key] = input.value;
+        refreshPreview();
+      });
+      labelEl.append(input);
+      grid.append(labelEl);
+    }
+
+    const videoLabel = el("label", undefined, "wide");
+    videoLabel.append(el("span", "此內膽對應的 B 站影片連結"));
+    const videoInput = el("input");
+    videoInput.type = "url";
+    videoInput.maxLength = 1000;
+    videoInput.placeholder = "https://www.bilibili.com/video/… 或 https://b23.tv/…";
+    videoInput.value = build.video_url || "";
+    videoInput.addEventListener("input", () => {
+      build.video_url = videoInput.value;
+    });
+    videoLabel.append(videoInput);
+    grid.append(videoLabel);
+
+    card.append(grid);
+
+    const previewBox = el("div", undefined, "bilibili-preview-box");
+    const previewHead = el("div", undefined, "bilibili-preview-head");
+    previewHead.append(el("span", "B 站資訊欄預覽（可直接框選或複製）"));
+    const copyBuildBtn = el("button", "複製此內膽", "btn-mini");
+    copyBuildBtn.type = "button";
+    copyBuildBtn.addEventListener("click", () =>
+      copyText(formatBuildForBilibili(build), "已複製此內膽配置，可直接貼至 B 站資訊欄")
+    );
+    previewHead.append(copyBuildBtn);
+    previewBox.append(previewHead, previewPre);
+    card.append(previewBox);
+
+    host.append(card);
+  });
+}
+
+function syncEditorLayout() {
+  const form = $("#record-form");
+  const category = form.elements.category.value.trim();
+  const group = categoryGroup(category);
+  const isKeyboard = group === "keyboard";
+  const isBorrowed = category === "借用鍵盤";
+  const isSwitch = group === "switch";
+  const isMouse = group === "mouse";
+
+  // 切換為借用鍵盤時自動保護內部 borrowed 狀態
+  let borrowedOpt = form.elements.status.querySelector('option[value="borrowed"]');
+  if (isBorrowed || editing?.status === "borrowed") {
+    if (!borrowedOpt) {
+      borrowedOpt = new Option("", "borrowed");
+      borrowedOpt.hidden = true;
+      form.elements.status.add(borrowedOpt);
+    }
+    if (isBorrowed && !editing) {
+      form.elements.status.value = "borrowed";
+    }
+  } else if (borrowedOpt && form.elements.status.value !== "borrowed") {
+    borrowedOpt.remove();
+  }
+
+  const hideStatus = isBorrowed || form.elements.status.value === "borrowed";
+  $("#status-field").hidden = hideStatus;
+
+  // 借用鍵盤隱藏價格、幣別、購買與預購日期，版面零冗餘
+  $("#price-field").hidden = isBorrowed;
+  $("#currency-field").hidden = isBorrowed;
+  $("#price-label").textContent = isKeyboard ? "套件價格" : "商品總價";
+
+  // 軸體常用「數量」，非鍵盤常用「使用／借用狀況」直接放主區
+  $("#quantity-main-field").hidden = !isSwitch;
+  $("#inventory-main-field").hidden = isKeyboard;
+
+  // 鍵盤使用多內膽框架；非鍵盤使用單一配置框與單一影片欄
+  $("#builds-section").hidden = !isKeyboard;
+  $("#plain-config-field").hidden = isKeyboard;
+  $("#single-video-field").hidden = isKeyboard;
+  $("#image-field").hidden = !(isKeyboard || isMouse);
+
+  // 借用鍵盤連備註都可簡潔收合或保留；主備註框對所有項目保留為緊湊 2 行
+  $("#inventory-extra-field").hidden = !isKeyboard;
+  $("#quantity-extra-field").hidden = isBorrowed || isSwitch;
+  $("#purchase-date-field").hidden = isBorrowed;
+  $("#paid-field").hidden = isBorrowed;
+  $("#original-eta-field").hidden = isBorrowed;
+  $("#current-eta-field").hidden = isBorrowed;
+  $("#shipped-date-field").hidden = isBorrowed;
+  $("#received-date-field").hidden = isBorrowed;
+
+  $("#more-fields-summary").textContent = isBorrowed
+    ? "更多選填（借用狀況／其他參考連結）"
+    : "更多選填（購買日／已付款／預購出貨排程／其他連結）";
+
+  $("#clone-colorway").hidden = !(editing && isKeyboard);
+
+  if (isKeyboard && editingBuilds.length === 0) {
+    editingBuilds = [createEmptyBuild(defaultKitLabel())];
+    renderBuildsEditor();
+  }
+}
+
+function openEditor(record = null, options = {}) {
+  const { preset = null, titleOverride = "", focusField = "name" } = options;
   editing = record;
   const form = $("#record-form");
   form.reset();
   showError("#form-error", "");
-  $("#editor-title").textContent = record ? "編輯外設" : "新增外設";
+  $("#editor-title").textContent = titleOverride || (record ? "編輯外設" : "新增外設");
   $("#delete").hidden = !record;
 
   const defaultCategory =
+    preset?.category ||
     {
       keyboard: keyboardSection === "borrowed" ? "借用鍵盤" : "鍵盤套件",
       keycap: keycapSection === "artisan" ? "個性鍵帽" : "鍵帽",
@@ -470,9 +828,9 @@ function openEditor(record = null) {
       mouse: "滑鼠",
       mousepad: "滑鼠墊",
       other: "其他",
-    }[activeGroup] || "鍵盤套件";
+    }[activeGroup] ||
+    "鍵盤套件";
 
-  // 內部保留舊有 borrowed 狀態，避免編輯借用鍵盤時擅自變更所有權
   const needsBorrowedOption = record?.status === "borrowed" || defaultCategory === "借用鍵盤";
   let borrowedOpt = form.elements.status.querySelector('option[value="borrowed"]');
   if (needsBorrowedOption && !borrowedOpt) {
@@ -506,8 +864,9 @@ function openEditor(record = null) {
   ];
 
   const defaults = {
-    currency: "UNK",
-    status: defaultCategory === "借用鍵盤" ? "borrowed" : "owned",
+    name: preset?.name || "",
+    currency: preset?.currency || "UNK",
+    status: preset?.status || (defaultCategory === "借用鍵盤" ? "borrowed" : "owned"),
     category: defaultCategory,
   };
 
@@ -515,12 +874,42 @@ function openEditor(record = null) {
     form.elements[name].value = record ? (record[name] ?? "") : (defaults[name] || "");
   }
 
-  updateImageFieldVisibility();
-  form.elements.status.closest("label").hidden = form.elements.status.value === "borrowed";
+  // 同步主區快捷輸入框（數量 / 使用狀況）
+  $("#quantity-main").value = form.elements.quantity.value;
+  $("#inventory-main").value = form.elements.inventory_status.value;
 
-  if (record) {
-    form.elements.configuration.value = displayConfiguration(record);
+  const currentCat = form.elements.category.value;
+  if (categoryGroup(currentCat) === "keyboard") {
+    editingBuilds = record
+      ? getRecordBuilds(record)
+      : [createEmptyBuild(preset?.name || "")];
+    renderBuildsEditor();
+  } else {
+    editingBuilds = [];
+    if (record) {
+      form.elements.configuration.value = displayConfiguration(record);
+    }
   }
+
+  syncEditorLayout();
+
+  // 若為預購／已出貨，或折疊區內已有資料，自動展開更多選填區
+  const isBorrowed = currentCat === "借用鍵盤";
+  const hasExtraData = Boolean(
+    record &&
+      (record.reference_url ||
+        (categoryGroup(currentCat) === "keyboard" && record.inventory_status) ||
+        (!isBorrowed &&
+          (record.purchase_date ||
+            record.paid != null ||
+            (categoryGroup(currentCat) !== "switch" && record.quantity != null) ||
+            record.original_eta ||
+            record.current_eta ||
+            record.shipped_date ||
+            record.received_date)))
+  );
+  const statusVal = form.elements.status.value;
+  $("#more-fields").open = hasExtraData || statusVal === "preorder" || statusVal === "shipped";
 
   const historyEl = $("#history");
   historyEl.replaceChildren();
@@ -550,7 +939,26 @@ function openEditor(record = null) {
   }
 
   $("#editor").showModal();
-  form.elements.name.focus();
+  const focusTarget = form.elements[focusField] || form.elements.name;
+  focusTarget.focus();
+}
+
+/**
+ * 一鍵新增「同款鍵盤不同顏色／不同配置」，獨立建檔並計為另一把鍵盤
+ */
+function openNewColorway(sourceRecord) {
+  const dialog = $("#editor");
+  if (dialog.open) dialog.close();
+  openEditor(null, {
+    preset: {
+      name: sourceRecord.name,
+      category: sourceRecord.category,
+      status: sourceRecord.category === "借用鍵盤" ? "borrowed" : "owned",
+      currency: sourceRecord.currency || "UNK",
+    },
+    titleOverride: `新增同款異色：${sourceRecord.name}（計為獨立一把）`,
+    focusField: "color",
+  });
 }
 
 // ============================================================================
@@ -585,7 +993,6 @@ $("#auth-form").addEventListener("submit", async (event) => {
       showAuthView("此帳號不具備本收藏庫存取權限，已自動登出。");
       return;
     }
-    // 後續由 onAuthStateChanged 統一載入資料與切換介面
   } catch (err) {
     $("#password").value = "";
     const code = err?.code || "";
@@ -601,13 +1008,46 @@ $("#auth-form").addEventListener("submit", async (event) => {
   }
 });
 
+// 雙向同步主區與折疊區的「數量」與「使用／借用狀況」欄位
+$("#quantity-main").addEventListener("input", (e) => {
+  $("#record-form").elements.quantity.value = e.target.value;
+});
+$("#record-form").elements.quantity.addEventListener("input", (e) => {
+  $("#quantity-main").value = e.target.value;
+});
+$("#inventory-main").addEventListener("input", (e) => {
+  $("#record-form").elements.inventory_status.value = e.target.value;
+});
+$("#record-form").elements.inventory_status.addEventListener("input", (e) => {
+  $("#inventory-main").value = e.target.value;
+});
+
+$("#add-build").addEventListener("click", () => {
+  if (editingBuilds.length >= 20) {
+    toast("單把鍵盤最多支援 20 組內膽");
+    return;
+  }
+  const label = editingBuilds.length > 0 ? `內膽 ${editingBuilds.length + 1}` : "";
+  editingBuilds.push(createEmptyBuild(defaultKitLabel(), label));
+  renderBuildsEditor();
+});
+
+$("#clone-colorway").addEventListener("click", () => {
+  if (editing) openNewColorway(editing);
+});
+
 $("#record-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   showError("#form-error", "");
 
-  const data = Object.fromEntries(new FormData(event.target));
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form));
   for (const key of ["price", "paid", "quantity"]) {
     data[key] = data[key] === "" ? null : Number(data[key]);
+  }
+
+  if (categoryGroup(data.category) === "keyboard") {
+    data.builds = editingBuilds.map((b) => ({ ...b }));
   }
 
   const saveBtn = $("#save");
@@ -618,7 +1058,7 @@ $("#record-form").addEventListener("submit", async (event) => {
     await loadRecords();
     toast("紀錄已儲存至 Cloud Firestore");
   } catch (err) {
-    showError("#form-error", err?.message || "儲存失敗，請確認輸入內容或權限設定。");
+    showError("#form-error", formatFirestoreError(err, "儲存失敗，請確認輸入內容或權限設定。"));
   } finally {
     saveBtn.disabled = false;
   }
@@ -638,7 +1078,7 @@ $("#delete").addEventListener("click", async () => {
     await loadRecords();
     toast("已刪除紀錄");
   } catch (err) {
-    showError("#form-error", err?.message || "刪除失敗，請重新整理後再試。");
+    showError("#form-error", formatFirestoreError(err, "刪除失敗，請重新整理後再試。"));
   } finally {
     delBtn.disabled = false;
   }
@@ -646,7 +1086,14 @@ $("#delete").addEventListener("click", async () => {
 
 $("#close").addEventListener("click", () => $("#editor").close());
 $("#add").addEventListener("click", () => openEditor());
-$("#record-form").elements.category.addEventListener("input", updateImageFieldVisibility);
+$("#record-form").elements.category.addEventListener("input", syncEditorLayout);
+$("#record-form").elements.status.addEventListener("change", () => {
+  const statusVal = $("#record-form").elements.status.value;
+  if (statusVal === "preorder" || statusVal === "shipped") {
+    $("#more-fields").open = true;
+  }
+  syncEditorLayout();
+});
 
 for (const id of ["search", "status-filter", "sort"]) {
   $(`#${id}`).addEventListener("input", render);
@@ -726,7 +1173,7 @@ $("#import-file").addEventListener("change", async (event) => {
     await loadRecords();
     toast(`已成功匯入 ${importedCount} 筆紀錄至雲端`);
   } catch (err) {
-    toast(err?.message || "匯入失敗，請確認檔案格式與 Firestore 規則");
+    toast(formatFirestoreError(err, "匯入失敗，請確認檔案格式與 Firestore 規則"));
   } finally {
     input.value = "";
   }
@@ -769,7 +1216,7 @@ async function boot() {
       try {
         await loadRecords();
       } catch (err) {
-        toast(err?.message || "讀取雲端資料失敗，請確認已發佈 firestore.rules");
+        toast(formatFirestoreError(err, "讀取雲端資料失敗，請確認已發佈 firestore.rules"));
       }
     });
   } catch (err) {
