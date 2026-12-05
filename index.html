@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <meta name="googlebot" content="noindex, nofollow" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self'; font-src 'self'; img-src 'self' data:; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseappcheck.googleapis.com https://www.gstatic.com https://www.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'none';"
+  />
+  <title>藏鍵 · 個人外設紀錄</title>
+  <meta name="description" content="藏鍵 Peripheral Ledger — 個人專屬客製化鍵盤與外設收藏紀錄。" />
+  <meta name="theme-color" content="#0B0C0F" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- ====================================================================== -->
+  <!-- 個人專屬登入閘門（僅 Email + 密碼登入，無註冊功能，關閉分頁即登出）     -->
+  <!-- ====================================================================== -->
+  <section id="auth" class="auth" aria-label="私人收藏庫登入">
+    <div class="auth-card">
+      <div class="auth-brand-row">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <rect x="2.5" y="3.5" width="19" height="17" rx="3.5" stroke="currentColor" stroke-width="1.6" />
+            <rect x="5.5" y="6" width="13" height="10.5" rx="2" stroke="#D49B54" stroke-width="1.5" />
+            <path d="M9.5 11.25H14.5" stroke="#D49B54" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-name">藏鍵</span>
+          <span class="brand-sub">PERIPHERAL LEDGER</span>
+        </div>
+        <span class="lock-tag mono">PRIVATE VAULT</span>
+      </div>
+
+      <h1 id="auth-title" class="auth-title">登入私人收藏庫</h1>
+      <p id="auth-help" class="auth-help">
+        僅限唯一擁有者帳號存取。採單一分頁工作階段驗證，關閉瀏覽器分頁即自動登出。
+      </p>
+
+      <div id="config-notice" class="config-notice" hidden role="status">
+        <span class="notice-tag mono">SETUP REQUIRED</span>
+        <p id="config-notice-text">
+          尚未完成 Firebase 專案或擁有者 UID 設定。請編輯 <code>firebase-config.js</code> 填入
+          <code>firebaseConfig</code> 與 <code>OWNER_UID</code>，並發佈 <code>firestore.rules</code> 後重新整理頁面。
+        </p>
+      </div>
+
+      <form id="auth-form" class="auth-form" novalidate>
+        <label class="field">
+          <span>電子郵件</span>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            maxlength="254"
+            autocomplete="username"
+            placeholder="owner@example.com"
+            required
+          />
+        </label>
+        <label class="field">
+          <span>密碼</span>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            minlength="6"
+            maxlength="256"
+            autocomplete="current-password"
+            placeholder="輸入帳號密碼"
+            required
+          />
+        </label>
+        <button id="auth-submit" type="submit" class="btn btn-brass btn-block">開啟收藏庫</button>
+      </form>
+
+      <p id="auth-error" class="form-error" role="alert" hidden></p>
+
+      <p class="auth-footnote">
+        本網站不開放註冊，不寫入追蹤 Cookie，亦不載入任何第三方字型或分析服務。
+      </p>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- 主應用程式介面（僅於擁有者通過 UID 雙重核對後顯示）                     -->
+  <!-- ====================================================================== -->
+  <div id="app" class="app-shell" hidden>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <rect x="2.5" y="3.5" width="19" height="17" rx="3.5" stroke="currentColor" stroke-width="1.6" />
+              <rect x="5.5" y="6" width="13" height="10.5" rx="2" stroke="#D49B54" stroke-width="1.5" />
+              <path d="M9.5 11.25H14.5" stroke="#D49B54" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </span>
+          <div class="brand-text">
+            <span class="brand-name">藏鍵</span>
+            <span class="brand-sub">PERIPHERAL LEDGER</span>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <span id="owner-badge" class="owner-pill mono" title="唯一擁有者工作階段">OWNER</span>
+          <button type="button" id="export" class="btn btn-outline btn-sm">匯出備份</button>
+          <button type="button" id="import" class="btn btn-outline btn-sm">匯入 JSON</button>
+          <button type="button" id="logout" class="btn btn-ghost btn-sm">登出</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <section class="intro">
+        <div class="intro-copy">
+          <p class="eyebrow mono">YOUR COLLECTION, WELL KEPT</p>
+          <h1>每一把，都有自己的故事。</h1>
+          <p class="muted">收藏、配置與等待中的訂單，記在同一個地方。</p>
+        </div>
+        <button type="button" id="add" class="btn btn-brass btn-md">＋ 新增外設</button>
+      </section>
+
+      <section class="metrics" aria-label="收藏概覽">
+        <div class="metric-card">
+          <span class="metric-label">現有收藏</span>
+          <strong id="owned-count" class="metric-value mono">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">等待出貨</span>
+          <strong id="pending-count" class="metric-value mono">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">超過最新預計日</span>
+          <strong id="late-count" class="metric-value mono">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">資料保存方式</span>
+          <strong class="metric-value metric-value-sm">Cloud Firestore</strong>
+          <small class="metric-sub">單一擁有者鎖定 · 關閉分頁即登出</small>
+        </div>
+      </section>
+
+      <section class="filter-bar-wrap" aria-label="分類與篩選">
+        <div class="filter-primary-row">
+          <nav class="category-nav" aria-label="外設分類">
+            <button type="button" class="tab-btn" data-group="all" aria-pressed="true">
+              <span>全部</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-group="keyboard" aria-pressed="false">
+              <span>鍵盤</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-group="keycap" aria-pressed="false">
+              <span>鍵帽</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-group="switch" aria-pressed="false">
+              <span>軸體</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-group="mouse" aria-pressed="false">
+              <span>滑鼠</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-group="mousepad" aria-pressed="false">
+              <span>滑鼠墊</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-group="other" aria-pressed="false" hidden>
+              <span>其他</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+          </nav>
+        </div>
+
+        <div id="keyboard-nav" class="subfilter-tray" role="group" aria-label="鍵盤分類" hidden>
+          <div class="subfilter-inner">
+            <span class="subfilter-label">鍵盤子分類</span>
+            <div class="pill-group">
+              <button type="button" class="pill-btn" data-keyboard="regular" aria-pressed="true">
+                <span>鍵盤</span>
+                <span class="category-count mono" aria-hidden="true">0</span>
+              </button>
+              <button type="button" class="pill-btn" data-keyboard="borrowed" aria-pressed="false">
+                <span>借用鍵盤</span>
+                <span class="category-count mono" aria-hidden="true">0</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="keycap-nav" class="subfilter-tray" role="group" aria-label="鍵帽分類" hidden>
+          <div class="subfilter-inner">
+            <span class="subfilter-label">鍵帽子分類</span>
+            <div class="pill-group">
+              <button type="button" class="pill-btn" data-keycap="regular" aria-pressed="true">
+                <span>鍵帽</span>
+                <span class="category-count mono" aria-hidden="true">0</span>
+              </button>
+              <button type="button" class="pill-btn" data-keycap="artisan" aria-pressed="false">
+                <span>個性</span>
+                <span class="category-count mono" aria-hidden="true">0</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="collection">
+        <div class="section-top">
+          <h2 id="collection-title">我的外設</h2>
+          <span class="muted mono" id="record-count">0 / 0 筆</span>
+        </div>
+
+        <div class="filters">
+          <label class="search">
+            <span class="sr-only">搜尋</span>
+            <input
+              id="search"
+              maxlength="120"
+              placeholder="搜尋名稱、顏色、配置或備註…"
+              type="search"
+              autocomplete="off"
+            />
+          </label>
+          <label class="filter-select">
+            <span class="sr-only">篩選狀態</span>
+            <select id="status-filter">
+              <option value="">所有狀態</option>
+              <option value="owned">已入手</option>
+              <option value="preorder">預購／待到貨</option>
+              <option value="shipped">已出貨</option>
+              <option value="lent">借出</option>
+              <option value="unknown">待確認</option>
+              <option value="cancelled">已取消</option>
+              <option value="sold">已售出</option>
+            </select>
+          </label>
+          <label class="filter-select">
+            <span class="sr-only">排序</span>
+            <select id="sort">
+              <option value="updated">最近修改</option>
+              <option value="eta">預計出貨日</option>
+              <option value="name">名稱</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="records" class="cards" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>藏鍵 Peripheral Ledger · 私人限定外設收藏庫</span>
+        <span>日期以 Asia/Taipei 計算 · 金額依原幣別記錄 · 影片在 B 站開啟 · 零追蹤與第三方字型</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- 新增／編輯外設對話框                                                    -->
+  <!-- ====================================================================== -->
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="record-form" novalidate>
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow mono">COLLECTION RECORD</p>
+          <h2 id="editor-title">新增外設</h2>
+        </div>
+        <button type="button" id="close" class="btn-icon" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="form-grid">
+        <label class="wide">
+          <span>套件／外設名稱</span>
+          <input name="name" maxlength="150" required placeholder="例如：Neo80" />
+        </label>
+
+        <label>
+          <span>類別</span>
+          <input name="category" maxlength="50" list="categories" placeholder="鍵盤套件" />
+          <datalist id="categories">
+            <option value="鍵盤套件"></option>
+            <option value="成品鍵盤"></option>
+            <option value="借用鍵盤"></option>
+            <option value="鍵帽"></option>
+            <option value="個性鍵帽"></option>
+            <option value="軸體"></option>
+            <option value="滑鼠"></option>
+            <option value="滑鼠墊"></option>
+            <option value="其他"></option>
+          </datalist>
+        </label>
+
+        <label>
+          <span>狀態</span>
+          <select name="status">
+            <option value="owned">已入手</option>
+            <option value="preorder">預購／待到貨</option>
+            <option value="shipped">已出貨</option>
+            <option value="lent">借出</option>
+            <option value="unknown">待確認</option>
+            <option value="cancelled">已取消</option>
+            <option value="sold">已售出</option>
+          </select>
+        </label>
+
+        <label>
+          <span>購買／下單日</span>
+          <input name="purchase_date" type="date" />
+        </label>
+
+        <label>
+          <span>顏色</span>
+          <input name="color" maxlength="100" placeholder="例如：奶白／銀色" />
+        </label>
+
+        <label>
+          <span>商品總價</span>
+          <input name="price" type="number" min="0" max="10000000000" step="0.01" placeholder="未知可留空" />
+        </label>
+
+        <label>
+          <span>幣別</span>
+          <select name="currency">
+            <option value="UNK">未確認</option>
+            <option value="TWD">TWD</option>
+            <option value="CNY">CNY</option>
+            <option value="USD">USD</option>
+            <option value="JPY">JPY</option>
+            <option value="HKD">HKD</option>
+          </select>
+        </label>
+
+        <label>
+          <span>數量</span>
+          <input name="quantity" type="number" min="0" max="1000000" step="1" placeholder="未知可留空" />
+        </label>
+
+        <label>
+          <span>使用／借用狀況</span>
+          <input name="inventory_status" maxlength="200" placeholder="例如：使用中、借給某人" />
+        </label>
+
+        <label>
+          <span>已付款</span>
+          <input name="paid" type="number" min="0" max="10000000000" step="0.01" placeholder="訂金或實付款" />
+        </label>
+
+        <div class="hint">總價與已付款分開記錄，避免把訂金誤當商品總價。</div>
+
+        <label>
+          <span>原始預計出貨日</span>
+          <input name="original_eta" type="date" />
+          <small>作為延期基準；更正會保留歷程</small>
+        </label>
+
+        <label>
+          <span>最新預計出貨日</span>
+          <input name="current_eta" type="date" />
+          <small>未知可留空；修改後會記錄歷程</small>
+        </label>
+
+        <label>
+          <span>實際出貨日</span>
+          <input name="shipped_date" type="date" />
+        </label>
+
+        <label>
+          <span>實際到貨日</span>
+          <input name="received_date" type="date" />
+        </label>
+
+        <label class="wide">
+          <span>配置</span>
+          <textarea
+            name="configuration"
+            maxlength="2000"
+            rows="3"
+            placeholder="軸體、鍵帽、定位板、PCB、配列、填充…"
+          ></textarea>
+        </label>
+
+        <label class="wide" id="image-field" hidden>
+          <span>圖片／相簿（Google 硬碟連結）</span>
+          <input
+            name="image_url"
+            type="url"
+            maxlength="1500"
+            placeholder="貼上 Google 硬碟圖片或資料夾分享連結"
+          />
+          <small>只顯示連結，點擊後另開分頁；不載入圖片，不更改硬碟權限。</small>
+        </label>
+
+        <label class="wide">
+          <span>B 站開箱影片</span>
+          <input
+            name="video_url"
+            type="url"
+            maxlength="1000"
+            placeholder="https://www.bilibili.com/video/… 或 https://b23.tv/…"
+          />
+        </label>
+
+        <label class="wide">
+          <span>文章／其他參考連結</span>
+          <input name="reference_url" type="url" maxlength="1500" placeholder="https://…" />
+        </label>
+
+        <label class="wide">
+          <span>備註</span>
+          <textarea
+            name="notes"
+            maxlength="4000"
+            rows="3"
+            placeholder="商家、運費、延期公告或其他紀錄"
+          ></textarea>
+        </label>
+      </div>
+
+      <div id="history" class="history"></div>
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+
+      <div class="dialog-actions">
+        <button type="button" id="delete" class="btn btn-danger-ghost btn-sm">刪除紀錄</button>
+        <button type="submit" id="save" class="btn btn-brass btn-sm">儲存紀錄</button>
+      </div>
+    </form>
+  </dialog>
+
+  <input type="file" id="import-file" accept=".json,application/json" hidden />
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

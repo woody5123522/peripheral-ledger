@@ -1,0 +1,39 @@
+# Private personal data & exports (NEVER commit to Git)
+data/
+*.sqlite3
+*.sqlite
+*.db
+*.xlsx
+*.xls
+*backup*.json
+*migration*.json
+*藏鍵備份*.json
+peripheral-ledger-*.json
+
+# Environment variables & secrets (NEVER commit to Git)
+.env
+.env.*
+!.env.example
+
+# Firebase / Google Cloud credentials
+serviceAccountKey.json
+*firebase-adminsdk*.json
+*service-account*.json
+*.pem
+*.key
+*.p12
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Node / Editor / OS
+node_modules/
+.DS_Store
+Thumbs.db
+*.log

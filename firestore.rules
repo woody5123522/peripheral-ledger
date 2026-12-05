@@ -1,0 +1,119 @@
+rules_version = '2';
+
+// ============================================================================
+// 藏鍵 Peripheral Ledger — Cloud Firestore Security Rules (Single-Owner Lockdown)
+// ============================================================================
+// 設計原則（OWASP A01 最小權限 + 預設拒絕）：
+// 1. 僅允許唯一帳號（OWNER_UID）讀取、新增、修改、刪除 `peripheral_records` 集合。
+// 2. 嚴格驗證欄位白名單、型別、長度、枚舉、日期格式、金額上限與 `revision` 樂觀鎖遞增。
+// 3. 結尾預設拒絕所有其他集合與文件路徑。
+//
+// 部署方式：
+//   1. 將下方 `OWNER_UID` 替換為你 Firebase Authentication 的唯一使用者 UID。
+//   2. 將本檔案完整內容貼入 Firebase Console → Firestore Database → Rules 並點擊「發佈」。
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner() {
+      return request.auth != null
+        && request.auth.uid == 'PASTE_YOUR_FIREBASE_USER_UID';
+    }
+
+    function isStrLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isDateOrEmpty(val) {
+      return val is string
+        && (val == '' || val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+
+    function isAmountOrNull(val) {
+      return val == null
+        || ((val is int || val is float) && val >= 0 && val <= 10000000000);
+    }
+
+    function isQuantityOrNull(val) {
+      return val == null
+        || (val is int && val >= 0 && val <= 1000000);
+    }
+
+    function isValidRecord(recordId) {
+      let data = request.resource.data;
+
+      return data.keys().hasAll([
+          'id', 'name', 'category', 'status', 'color', 'configuration',
+          'notes', 'currency', 'price', 'paid', 'quantity', 'inventory_status',
+          'purchase_date', 'original_eta', 'current_eta', 'shipped_date',
+          'received_date', 'video_url', 'reference_url', 'image_url',
+          'revision', 'created_at', 'updated_at', 'eta_history'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'category', 'status', 'color', 'configuration',
+          'notes', 'currency', 'price', 'paid', 'quantity', 'inventory_status',
+          'purchase_date', 'original_eta', 'current_eta', 'shipped_date',
+          'received_date', 'video_url', 'reference_url', 'image_url',
+          'revision', 'created_at', 'updated_at', 'eta_history',
+          'source', 'source_cells', 'price_breakdown', 'import_warnings'
+        ])
+        && isStrLen(data.id, 1, 100)
+        && data.id == recordId
+        && isStrLen(data.name, 1, 150)
+        && isStrLen(data.category, 0, 50)
+        && data.status in ['preorder', 'shipped', 'owned', 'cancelled', 'sold', 'borrowed', 'lent', 'unknown']
+        && isStrLen(data.color, 0, 100)
+        && isStrLen(data.configuration, 0, 2000)
+        && isStrLen(data.notes, 0, 4000)
+        && data.currency in ['UNK', 'TWD', 'CNY', 'USD', 'JPY', 'HKD']
+        && isAmountOrNull(data.price)
+        && isAmountOrNull(data.paid)
+        && (data.price == null || data.paid == null || data.paid <= data.price)
+        && isQuantityOrNull(data.quantity)
+        && isStrLen(data.inventory_status, 0, 200)
+        && isDateOrEmpty(data.purchase_date)
+        && isDateOrEmpty(data.original_eta)
+        && isDateOrEmpty(data.current_eta)
+        && isDateOrEmpty(data.shipped_date)
+        && isDateOrEmpty(data.received_date)
+        && isStrLen(data.video_url, 0, 1000)
+        && (data.video_url == '' || data.video_url.matches('^https://((www\\.|m\\.)?bilibili\\.com|b23\\.tv)(/.*)?$'))
+        && isStrLen(data.reference_url, 0, 1500)
+        && (data.reference_url == '' || data.reference_url.matches('^https://[^\\s/?#@]+([/?#][^\\s]*)?$'))
+        && isStrLen(data.image_url, 0, 1500)
+        && (data.image_url == '' || data.image_url.matches('^https://(www\\.)?drive\\.google\\.com/.*$'))
+        && data.revision is int
+        && data.revision >= 1
+        && isStrLen(data.created_at, 10, 64)
+        && isStrLen(data.updated_at, 10, 64)
+        && data.eta_history is list
+        && data.eta_history.size() <= 1000
+        && (!('source' in data) || data.source is map)
+        && (!('source_cells' in data) || data.source_cells is map)
+        && (!('price_breakdown' in data) || data.price_breakdown is map)
+        && (!('import_warnings' in data) || (data.import_warnings is list && data.import_warnings.size() <= 100));
+    }
+
+    match /peripheral_records/{recordId} {
+      allow read: if isOwner();
+
+      allow create: if isOwner()
+        && isValidRecord(recordId)
+        && request.resource.data.revision == 1;
+
+      allow update: if isOwner()
+        && isValidRecord(recordId)
+        && resource.data.revision is int
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.created_at == resource.data.created_at;
+
+      allow delete: if isOwner();
+    }
+
+    // 預設拒絕所有其他集合與文件路徑
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

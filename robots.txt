@@ -1,0 +1,4 @@
+# Peripheral Ledger (藏鍵) — 私人外設收藏庫
+# 禁止所有搜尋引擎與 AI 爬蟲收錄
+User-agent: *
+Disallow: /
