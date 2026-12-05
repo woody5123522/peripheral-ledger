@@ -29,7 +29,7 @@ export const firebaseConfig = {
  * - 前端會於登入成功與工作階段恢復時二次核對 `user.uid === OWNER_UID`，非本人立即強制登出。
  * - 真正授權邊界由 `firestore.rules` 在雲端強制執行，請務必同步填入相同的 UID 並發佈規則。
  */
-export const OWNER_UID = "PASTE_YOUR_FIREBASE_USER_UID";
+export const OWNER_UID = "21BaGPziSVWGqgFahiZQxrtlKtu2";
 
 /**
  * （選用）Firebase App Check 防機器人設定

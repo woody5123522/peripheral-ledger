@@ -17,7 +17,7 @@ service cloud.firestore {
 
     function isOwner() {
       return request.auth != null
-        && request.auth.uid == 'PASTE_YOUR_FIREBASE_USER_UID';
+        && request.auth.uid == '21BaGPziSVWGqgFahiZQxrtlKtu2';
     }
 
     function isStrLen(val, minLen, maxLen) {
