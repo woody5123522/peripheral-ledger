@@ -112,7 +112,8 @@ function showAppView(user) {
   showError("#auth-error", "");
   const badge = $("#owner-badge");
   if (badge) {
-    badge.textContent = user?.email ? `OWNER · ${user.email}` : "OWNER";
+    badge.textContent = "Private";
+    badge.title = user?.email ? `已登入擁有者：${user.email}` : "唯一擁有者工作階段";
   }
 }
 

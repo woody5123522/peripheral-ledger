@@ -11,7 +11,7 @@
   />
   <title>藏鍵 · 個人外設紀錄</title>
   <meta name="description" content="藏鍵 Peripheral Ledger — 個人專屬客製化鍵盤與外設收藏紀錄。" />
-  <meta name="theme-color" content="#0B0C0F" />
+  <meta name="theme-color" content="#0d1117" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -22,18 +22,11 @@
   <section id="auth" class="auth" aria-label="私人收藏庫登入">
     <div class="auth-card">
       <div class="auth-brand-row">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-            <rect x="2.5" y="3.5" width="19" height="17" rx="3.5" stroke="currentColor" stroke-width="1.6" />
-            <rect x="5.5" y="6" width="13" height="10.5" rx="2" stroke="#D49B54" stroke-width="1.5" />
-            <path d="M9.5 11.25H14.5" stroke="#D49B54" stroke-width="1.6" stroke-linecap="round" />
-          </svg>
-        </span>
         <div class="brand-text">
           <span class="brand-name">藏鍵</span>
           <span class="brand-sub">PERIPHERAL LEDGER</span>
         </div>
-        <span class="lock-tag mono">PRIVATE VAULT</span>
+        <span class="lock-tag">Private</span>
       </div>
 
       <h1 id="auth-title" class="auth-title">登入私人收藏庫</h1>
@@ -75,7 +68,7 @@
             required
           />
         </label>
-        <button id="auth-submit" type="submit" class="btn btn-brass btn-block">開啟收藏庫</button>
+        <button id="auth-submit" type="submit" class="btn btn-primary btn-block">開啟收藏庫</button>
       </form>
 
       <p id="auth-error" class="form-error" role="alert" hidden></p>
@@ -93,36 +86,84 @@
     <header class="site-header">
       <div class="container header-inner">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <rect x="2.5" y="3.5" width="19" height="17" rx="3.5" stroke="currentColor" stroke-width="1.6" />
-              <rect x="5.5" y="6" width="13" height="10.5" rx="2" stroke="#D49B54" stroke-width="1.5" />
-              <path d="M9.5 11.25H14.5" stroke="#D49B54" stroke-width="1.6" stroke-linecap="round" />
-            </svg>
-          </span>
           <div class="brand-text">
             <span class="brand-name">藏鍵</span>
             <span class="brand-sub">PERIPHERAL LEDGER</span>
           </div>
+          <span id="owner-badge" class="owner-pill" title="唯一擁有者工作階段">Private</span>
         </div>
 
         <div class="toolbar">
-          <span id="owner-badge" class="owner-pill mono" title="唯一擁有者工作階段">OWNER</span>
           <button type="button" id="export" class="btn btn-outline btn-sm">匯出備份</button>
           <button type="button" id="import" class="btn btn-outline btn-sm">匯入 JSON</button>
-          <button type="button" id="logout" class="btn btn-ghost btn-sm">登出</button>
+          <button type="button" id="logout" class="btn btn-outline btn-sm">登出</button>
         </div>
       </div>
     </header>
 
     <main class="container main-content">
+      <section class="filter-bar-wrap" aria-label="分類與篩選">
+        <nav class="category-nav" aria-label="外設分類">
+          <button type="button" class="tab-btn" data-group="all" aria-pressed="true">
+            <span>全部</span>
+            <span class="category-count mono" aria-hidden="true">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-group="keyboard" aria-pressed="false">
+            <span>鍵盤</span>
+            <span class="category-count mono" aria-hidden="true">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-group="keycap" aria-pressed="false">
+            <span>鍵帽</span>
+            <span class="category-count mono" aria-hidden="true">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-group="switch" aria-pressed="false">
+            <span>軸體</span>
+            <span class="category-count mono" aria-hidden="true">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-group="mouse" aria-pressed="false">
+            <span>滑鼠</span>
+            <span class="category-count mono" aria-hidden="true">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-group="mousepad" aria-pressed="false">
+            <span>滑鼠墊</span>
+            <span class="category-count mono" aria-hidden="true">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-group="other" aria-pressed="false" hidden>
+            <span>其他</span>
+            <span class="category-count mono" aria-hidden="true">0</span>
+          </button>
+        </nav>
+
+        <div id="keyboard-nav" class="subfilter-tray" role="group" aria-label="鍵盤分類" hidden>
+          <button type="button" class="pill-btn" data-keyboard="regular" aria-pressed="true">
+            <span>鍵盤</span>
+            <span class="category-count mono" aria-hidden="true">0</span>
+          </button>
+          <button type="button" class="pill-btn" data-keyboard="borrowed" aria-pressed="false">
+            <span>借用鍵盤</span>
+            <span class="category-count mono" aria-hidden="true">0</span>
+          </button>
+        </div>
+
+        <div id="keycap-nav" class="subfilter-tray" role="group" aria-label="鍵帽分類" hidden>
+          <button type="button" class="pill-btn" data-keycap="regular" aria-pressed="true">
+            <span>鍵帽</span>
+            <span class="category-count mono" aria-hidden="true">0</span>
+          </button>
+          <button type="button" class="pill-btn" data-keycap="artisan" aria-pressed="false">
+            <span>個性</span>
+            <span class="category-count mono" aria-hidden="true">0</span>
+          </button>
+        </div>
+      </section>
+
       <section class="intro">
         <div class="intro-copy">
           <p class="eyebrow mono">YOUR COLLECTION, WELL KEPT</p>
           <h1>每一把，都有自己的故事。</h1>
           <p class="muted">收藏、配置與等待中的訂單，記在同一個地方。</p>
         </div>
-        <button type="button" id="add" class="btn btn-brass btn-md">＋ 新增外設</button>
+        <button type="button" id="add" class="btn btn-primary btn-md">＋ 新增外設</button>
       </section>
 
       <section class="metrics" aria-label="收藏概覽">
@@ -142,73 +183,6 @@
           <span class="metric-label">資料保存方式</span>
           <strong class="metric-value metric-value-sm">Cloud Firestore</strong>
           <small class="metric-sub">單一擁有者鎖定 · 關閉分頁即登出</small>
-        </div>
-      </section>
-
-      <section class="filter-bar-wrap" aria-label="分類與篩選">
-        <div class="filter-primary-row">
-          <nav class="category-nav" aria-label="外設分類">
-            <button type="button" class="tab-btn" data-group="all" aria-pressed="true">
-              <span>全部</span>
-              <span class="category-count mono" aria-hidden="true">0</span>
-            </button>
-            <button type="button" class="tab-btn" data-group="keyboard" aria-pressed="false">
-              <span>鍵盤</span>
-              <span class="category-count mono" aria-hidden="true">0</span>
-            </button>
-            <button type="button" class="tab-btn" data-group="keycap" aria-pressed="false">
-              <span>鍵帽</span>
-              <span class="category-count mono" aria-hidden="true">0</span>
-            </button>
-            <button type="button" class="tab-btn" data-group="switch" aria-pressed="false">
-              <span>軸體</span>
-              <span class="category-count mono" aria-hidden="true">0</span>
-            </button>
-            <button type="button" class="tab-btn" data-group="mouse" aria-pressed="false">
-              <span>滑鼠</span>
-              <span class="category-count mono" aria-hidden="true">0</span>
-            </button>
-            <button type="button" class="tab-btn" data-group="mousepad" aria-pressed="false">
-              <span>滑鼠墊</span>
-              <span class="category-count mono" aria-hidden="true">0</span>
-            </button>
-            <button type="button" class="tab-btn" data-group="other" aria-pressed="false" hidden>
-              <span>其他</span>
-              <span class="category-count mono" aria-hidden="true">0</span>
-            </button>
-          </nav>
-        </div>
-
-        <div id="keyboard-nav" class="subfilter-tray" role="group" aria-label="鍵盤分類" hidden>
-          <div class="subfilter-inner">
-            <span class="subfilter-label">鍵盤子分類</span>
-            <div class="pill-group">
-              <button type="button" class="pill-btn" data-keyboard="regular" aria-pressed="true">
-                <span>鍵盤</span>
-                <span class="category-count mono" aria-hidden="true">0</span>
-              </button>
-              <button type="button" class="pill-btn" data-keyboard="borrowed" aria-pressed="false">
-                <span>借用鍵盤</span>
-                <span class="category-count mono" aria-hidden="true">0</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div id="keycap-nav" class="subfilter-tray" role="group" aria-label="鍵帽分類" hidden>
-          <div class="subfilter-inner">
-            <span class="subfilter-label">鍵帽子分類</span>
-            <div class="pill-group">
-              <button type="button" class="pill-btn" data-keycap="regular" aria-pressed="true">
-                <span>鍵帽</span>
-                <span class="category-count mono" aria-hidden="true">0</span>
-              </button>
-              <button type="button" class="pill-btn" data-keycap="artisan" aria-pressed="false">
-                <span>個性</span>
-                <span class="category-count mono" aria-hidden="true">0</span>
-              </button>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -430,7 +404,7 @@
 
       <div class="dialog-actions">
         <button type="button" id="delete" class="btn btn-danger-ghost btn-sm">刪除紀錄</button>
-        <button type="submit" id="save" class="btn btn-brass btn-sm">儲存紀錄</button>
+        <button type="submit" id="save" class="btn btn-primary btn-sm">儲存紀錄</button>
       </div>
     </form>
   </dialog>
