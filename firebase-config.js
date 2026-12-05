@@ -16,12 +16,12 @@
  */
 
 export const firebaseConfig = {
-  apiKey: "PASTE_YOUR_FIREBASE_API_KEY",
-  authDomain: "PASTE_YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "PASTE_YOUR_PROJECT_ID",
-  storageBucket: "PASTE_YOUR_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "PASTE_YOUR_MESSAGING_SENDER_ID",
-  appId: "PASTE_YOUR_FIREBASE_APP_ID",
+  apiKey: "AIzaSyBmiPYBqLcwh2txZz3tYm6jyGFET-ttIUw",
+  authDomain: "peripheral-ledger.firebaseapp.com",
+  projectId: "peripheral-ledger",
+  storageBucket: "peripheral-ledger.firebasestorage.app",
+  messagingSenderId: "676261036967",
+  appId: "1:676261036967:web:db99ee90701daa8b9b2c82",
 };
 
 /**
