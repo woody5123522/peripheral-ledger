@@ -1,8 +1,8 @@
 /* ============================================================================
- * 藏鍵 Peripheral Ledger — Apple Human Interface Guidelines (HIG) Web Design System
+ * 藏鍵 Peripheral Ledger — Apple Human Interface Guidelines (HIG) 亮色設計系統
  * ============================================================================
  * 依據 apple-design skill（references/web-build.md、references/tokens.md、assets/apple-style.css）建置：
- *   - 語意 Token 完整對應淺色與深色系統外觀（prefers-color-scheme，不提供 App 內手動外觀開關）
+ *   - 固定採用 Apple 同款亮色語意色階（#F2F2F7 群組底色 × #FFFFFF 實色卡片 × Apple System Blue）
  *   - 兩層架構紀律：內容層（卡片、清單、摘要）採純實色 --bg-cell；浮動功能層（Sidebar、Toolbar、
  *     Tab Bar、Popover、Toast）採 Liquid Glass（backdrop-filter）
  *   - 空間自適應（900px 門檻）：窄寬採 iOS 底部懸浮 Tab Bar ＋ 底部 Sheet；寬螢幕採 macOS 可收合
@@ -11,9 +11,9 @@
  *   - 完整降級：prefers-reduced-motion / prefers-reduced-transparency / prefers-contrast: more
  */
 
-/* ---------- Tokens：淺色外觀（系統預設） ---------- */
+/* ---------- Tokens：Apple 亮色外觀 ---------- */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* 語意背景（Apple system semantic names） */
   --bg: #ffffff;                    /* systemBackground */
@@ -37,10 +37,10 @@
   --segment-selected: #ffffff;
   --segment-track: rgba(118, 118, 128, 0.12);
 
-  /* 系統強調色與語意色（淺色文字對比皆 >= 4.5:1） */
+  /* 系統強調色與語意色（亮色文字對比皆 >= 4.5:1） */
   --accent: #007aff;
-  --accent-fill: #0071ec;           /* 主要強調按鈕底色（搭白字 >= 4.5:1） */
-  --accent-text: #0062ce;           /* 連結與 tinted 控制項文字（>= 4.5:1） */
+  --accent-fill: #0071ec;           /* 主要強調按鈕底色（搭白字 4.59:1） */
+  --accent-text: #0062ce;           /* 連結與 tinted 控制項文字（5.01–5.77:1） */
   --red: #ff3b30;
   --green: #34c759;
   --orange: #ff9500;
@@ -54,12 +54,12 @@
   --red-bg: #fdeceb;
   --blue-bg: rgba(0, 122, 255, 0.11);
 
-  /* Liquid Glass 浮動功能層材質 */
-  --glass-bg: rgba(255, 255, 255, 0.62);
-  --popover-bg: rgba(255, 255, 255, 0.9);
-  --glass-border: rgba(255, 255, 255, 0.68);
-  --glass-highlight: rgba(255, 255, 255, 0.8);
-  --glass-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  /* Liquid Glass 浮動功能層材質（Apple 亮色磨砂玻璃） */
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --popover-bg: rgba(255, 255, 255, 0.92);
+  --glass-border: rgba(60, 60, 67, 0.12);
+  --glass-highlight: rgba(255, 255, 255, 0.88);
+  --glass-shadow: 0 2px 14px rgba(0, 0, 0, 0.07);
 
   /* 圓角與固定間距節奏（tokens.md skill suggestion） */
   --radius-sm: 10px;
@@ -94,88 +94,6 @@
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --dur-base: 0.35s;
   --dur-fast: 0.15s;
-}
-
-/* ---------- Tokens：深色外觀（隨系統自動切換） ---------- */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #000000;
-    --bg-2: #1c1c1e;
-    --bg-grouped: #000000;
-    --bg-cell: #1c1c1e;
-    --bg-elevated: #1c1c1e;
-    --label: #ffffff;
-    --label-2: rgba(235, 235, 245, 0.6);
-    --label-3: rgba(235, 235, 245, 0.3);
-    --label-4: rgba(235, 235, 245, 0.16);
-    --placeholder: rgba(235, 235, 245, 0.6);
-    --separator: rgba(84, 84, 88, 0.6);
-    --fill: rgba(120, 120, 128, 0.36);
-    --fill-2: rgba(120, 120, 128, 0.24);
-    --switch-off: #39393d;
-    --segment-selected: #636366;
-    --segment-track: rgba(118, 118, 128, 0.24);
-    --accent: #0a84ff;
-    --accent-fill: #0974df;
-    --accent-text: #3f9eff;
-    --red: #ff453a;
-    --green: #30d158;
-    --orange: #ff9f0a;
-    --gray: #8e8e93;
-    --green-text: #4ce070;          /* 7.78:1 on --green-bg */
-    --green-bg: #223326;
-    --orange-text: #ffb84d;         /* 8.20:1 on --orange-bg */
-    --orange-bg: #332a1d;
-    --red-text: #ff7b74;            /* 5.97:1 on --red-bg */
-    --red-bg: #362121;
-    --blue-bg: rgba(10, 132, 255, 0.18);
-    --glass-bg: rgba(30, 30, 32, 0.62);
-    --popover-bg: rgba(38, 38, 42, 0.92);
-    --glass-border: rgba(255, 255, 255, 0.12);
-    --glass-highlight: rgba(255, 255, 255, 0.12);
-    --glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.36);
-  }
-}
-
-/* 僅供預覽與對比腳本檢驗（依 dark-mode.md 不對終端使用者暴露手動切換開關） */
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #000000;
-  --bg-2: #1c1c1e;
-  --bg-grouped: #000000;
-  --bg-cell: #1c1c1e;
-  --bg-elevated: #1c1c1e;
-  --label: #ffffff;
-  --label-2: rgba(235, 235, 245, 0.6);
-  --label-3: rgba(235, 235, 245, 0.3);
-  --label-4: rgba(235, 235, 245, 0.16);
-  --placeholder: rgba(235, 235, 245, 0.6);
-  --separator: rgba(84, 84, 88, 0.6);
-  --fill: rgba(120, 120, 128, 0.36);
-  --fill-2: rgba(120, 120, 128, 0.24);
-  --switch-off: #39393d;
-  --segment-selected: #636366;
-  --segment-track: rgba(118, 118, 128, 0.24);
-  --accent: #0a84ff;
-  --accent-fill: #0974df;
-  --accent-text: #3f9eff;
-  --red: #ff453a;
-  --green: #30d158;
-  --orange: #ff9f0a;
-  --gray: #8e8e93;
-  --green-text: #4ce070;
-  --green-bg: #223326;
-  --orange-text: #ffb84d;
-  --orange-bg: #332a1d;
-  --red-text: #ff7b74;
-  --red-bg: #362121;
-  --blue-bg: rgba(10, 132, 255, 0.18);
-  --glass-bg: rgba(30, 30, 32, 0.62);
-  --popover-bg: rgba(38, 38, 42, 0.92);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-highlight: rgba(255, 255, 255, 0.12);
-  --glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.36);
 }
 
 /* ---------- 基礎排版與元素 ---------- */
@@ -2314,27 +2232,11 @@ select.field option {
   }
 }
 
-/* ---------- 無障礙強化：增加對比（淺色／深色雙向支援） ---------- */
+/* ---------- 無障礙強化：增加對比（亮色高對比） ---------- */
 @media (prefers-contrast: more) {
-  :root:not([data-theme="dark"]) {
+  :root {
     --label-2: rgba(60, 60, 67, 0.85);
     --label-3: rgba(60, 60, 67, 0.72);
     --separator: rgba(60, 60, 67, 0.65);
-  }
-}
-
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --label-2: rgba(235, 235, 245, 0.85);
-    --label-3: rgba(235, 235, 245, 0.72);
-    --separator: rgba(235, 235, 245, 0.55);
-  }
-}
-
-@media (prefers-contrast: more) {
-  :root[data-theme="dark"] {
-    --label-2: rgba(235, 235, 245, 0.85);
-    --label-3: rgba(235, 235, 245, 0.72);
-    --separator: rgba(235, 235, 245, 0.55);
   }
 }
