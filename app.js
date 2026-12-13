@@ -616,14 +616,16 @@ function render() {
       .join(" · ");
     if (colorLine) card.append(el("div", colorLine, "color"));
 
+    const body = el("div", undefined, "card-body");
+
     let actionVideoUrl = safeExternalUrl(r.video_url, "video");
     if (isKeyboard) {
       const built = createKeyboardBuildsBlock(r);
-      if (built.node) card.append(built.node);
+      if (built.node) body.append(built.node);
       actionVideoUrl = built.singleVideoUrl;
     } else {
       const configuration = displayConfiguration(r);
-      if (configuration) card.append(el("div", configuration, "config"));
+      if (configuration) body.append(el("div", configuration, "config"));
     }
 
     if (!borrowedKeyboard) {
@@ -635,16 +637,21 @@ function render() {
           item.append(el("dt", label), el("dd", value));
           facts.append(item);
         }
-        card.append(facts);
+        body.append(facts);
       }
 
       if ((r.status === "preorder" && (r.current_eta || r.original_eta)) || r.shipped_date) {
         const timing = eta(r);
         const box = el("div", timing.text, `eta${timing.late ? " late" : ""}`);
         box.append(el("small", timing.sub));
-        card.append(box);
+        body.append(box);
       }
     }
+
+    const costs = createKeyboardCostsSection(r);
+    if (costs) body.append(costs);
+
+    card.append(body);
 
     const actions = el("div", undefined, "card-actions");
     const links = el("div", undefined, "record-links");
@@ -685,9 +692,6 @@ function render() {
 
     actions.append(btnGroup);
     card.append(actions);
-
-    const costs = createKeyboardCostsSection(r);
-    if (costs) card.append(costs);
 
     container.append(card);
   }
