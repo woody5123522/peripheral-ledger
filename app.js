@@ -304,8 +304,12 @@ function renderCategoryNav() {
     const count = records.filter(
       (r) => group === "all" || categoryGroup(r.category) === group
     ).length;
-    button.querySelector(".category-count").textContent = String(count);
-    button.setAttribute("aria-pressed", String(group === activeGroup));
+    const countEl = button.querySelector(".category-count");
+    if (countEl) countEl.textContent = String(count);
+    const isActive = group === activeGroup;
+    button.setAttribute("aria-pressed", String(isActive));
+    if (isActive) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
     button.hidden = group === "other" && count === 0;
   }
 
@@ -313,18 +317,24 @@ function renderCategoryNav() {
   for (const button of document.querySelectorAll("[data-keyboard]")) {
     const section = button.dataset.keyboard;
     button.setAttribute("aria-pressed", String(section === keyboardSection));
-    button.querySelector(".category-count").textContent = String(
-      records.filter((r) => matchesCategory(r, "keyboard", section)).length
-    );
+    const countEl = button.querySelector(".category-count");
+    if (countEl) {
+      countEl.textContent = String(
+        records.filter((r) => matchesCategory(r, "keyboard", section)).length
+      );
+    }
   }
 
   $("#keycap-nav").hidden = activeGroup !== "keycap";
   for (const button of document.querySelectorAll("[data-keycap]")) {
     const section = button.dataset.keycap;
     button.setAttribute("aria-pressed", String(section === keycapSection));
-    button.querySelector(".category-count").textContent = String(
-      records.filter((r) => matchesCategory(r, "keycap", section)).length
-    );
+    const countEl = button.querySelector(".category-count");
+    if (countEl) {
+      countEl.textContent = String(
+        records.filter((r) => matchesCategory(r, "keycap", section)).length
+      );
+    }
   }
 
   $("#collection-title").textContent =
@@ -541,7 +551,7 @@ function render() {
     );
     const actionsRow = el("div", undefined, "empty-actions");
     if (records.length && hasFilters) {
-      const resetBtn = el("button", "清除篩選條件", "btn btn-outline btn-sm");
+      const resetBtn = el("button", "清除篩選條件", "btn btn--tinted btn--compact");
       resetBtn.type = "button";
       resetBtn.addEventListener("click", () => {
         activeGroup = "all";
@@ -551,12 +561,12 @@ function render() {
       });
       actionsRow.append(resetBtn);
     }
-    const addBtn = el("button", records.length ? "＋ 新增外設" : "＋ 新增第一筆外設", "btn btn-primary btn-sm");
+    const addBtn = el("button", records.length ? "＋ 新增外設" : "＋ 新增第一筆外設", "btn btn--prominent btn--compact");
     addBtn.type = "button";
     addBtn.addEventListener("click", () => openEditor());
     actionsRow.append(addBtn);
     if (!records.length) {
-      const importBtn = el("button", "匯入 JSON", "btn btn-outline btn-sm");
+      const importBtn = el("button", "匯入 JSON", "btn btn--tinted btn--compact");
       importBtn.type = "button";
       importBtn.addEventListener("click", () => $("#import-file").click());
       actionsRow.append(importBtn);
@@ -1181,6 +1191,38 @@ for (const button of document.querySelectorAll("[data-group], [data-keyboard], [
     $("#search").value = "";
     $("#status-filter").value = "";
     render();
+  });
+}
+
+const toggleSidebarBtn = $("#toggle-sidebar");
+const splitShell = $("#split-shell");
+if (toggleSidebarBtn && splitShell) {
+  toggleSidebarBtn.addEventListener("click", () => {
+    const collapsed = splitShell.classList.toggle("is-sidebar-collapsed");
+    toggleSidebarBtn.setAttribute("aria-expanded", String(!collapsed));
+  });
+}
+
+const moreMenu = $("#more-menu");
+if (moreMenu) {
+  for (const item of moreMenu.querySelectorAll("[data-menu-action]")) {
+    item.addEventListener("click", () => {
+      const action = item.dataset.menuAction;
+      moreMenu.open = false;
+      if (action === "export") $("#export")?.click();
+      else if (action === "import") $("#import")?.click();
+      else if (action === "logout") $("#logout")?.click();
+    });
+  }
+  document.addEventListener("click", (event) => {
+    if (moreMenu.open && !moreMenu.contains(event.target)) {
+      moreMenu.open = false;
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && moreMenu.open) {
+      moreMenu.open = false;
+    }
   });
 }
 
