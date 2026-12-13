@@ -1,6 +1,6 @@
 # 藏鍵 · Peripheral Ledger
 
-私人專屬客製化鍵盤與外設收藏紀錄系統，採用 **GitHub Pages 純靜態原生 ES Module + Firebase Web SDK v10.12.2 CDN（免打包）+ Cloud Firestore** 架構，介面採「CNC 陽極石墨 × 拉絲黃銅」暗色工業風設計。
+私人專屬客製化鍵盤與外設收藏紀錄系統，採用 **GitHub Pages 純靜態原生 ES Module + Firebase Web SDK v10.12.2 CDN（免打包）+ Cloud Firestore** 架構，介面採「陽極暗灰工作室」兩層式設計系統（實色暗灰內容層 × 毛玻璃浮動工具列）。
 
 ## 架構與安全設計
 
