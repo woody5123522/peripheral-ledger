@@ -239,7 +239,8 @@
           <span class="spacer"></span>
 
           <div class="toolbar-trailing">
-            <div class="toolbar-desktop-actions desktop-only" role="group" aria-label="備份與帳號操作">
+            <div class="toolbar-desktop-actions desktop-only" role="group" aria-label="整理、備份與帳號操作">
+              <button type="button" id="organize" class="btn btn--plain toolbar-text-btn">整理同款</button>
               <button type="button" id="export" class="btn btn--plain toolbar-text-btn">匯出備份</button>
               <button type="button" id="import" class="btn btn--plain toolbar-text-btn">匯入 JSON</button>
               <button type="button" id="logout" class="btn btn--plain toolbar-text-btn">登出</button>
@@ -253,7 +254,8 @@
                   <circle cx="18.5" cy="12" r="1.2" />
                 </svg>
               </summary>
-              <div class="more-popover glass" role="menu" aria-label="備份與帳號選單">
+              <div class="more-popover glass" role="menu" aria-label="整理、備份與帳號選單">
+                <button type="button" class="popover-item" data-menu-action="organize" role="menuitem">整理同款鍵盤</button>
                 <button type="button" class="popover-item" data-menu-action="export" role="menuitem">匯出備份</button>
                 <button type="button" class="popover-item" data-menu-action="import" role="menuitem">匯入 JSON</button>
                 <button type="button" class="popover-item popover-item--danger" data-menu-action="logout" role="menuitem">登出</button>
@@ -443,11 +445,29 @@
       </div>
 
       <div class="dialog-body">
+        <!-- 同款鍵盤配色快速切換與一鍵新增同款配色 -->
+        <section id="editor-colorways" class="editor-colorways" hidden aria-label="同款鍵盤配色切換">
+          <div class="editor-colorways-head">
+            <span class="t-footnote t-secondary">
+              同款配色（共 <strong id="editor-colorway-count" class="mono">1</strong> 把，各自獨立計算內膽與資訊）
+            </span>
+          </div>
+          <div id="editor-colorway-tabs" class="editor-colorway-tabs" role="tablist"></div>
+        </section>
+
         <p class="list-section-header">基本資訊</p>
         <div class="sheet-group form-grid">
           <label class="wide field-group">
-            <span class="t-footnote t-secondary">套件／外設名稱</span>
-            <input name="name" class="field" maxlength="150" required placeholder="例如：F1-88 / TGR Jane / Neo80" />
+            <span class="t-footnote t-secondary">套件／外設名稱（同款不同色請填相同型號名）</span>
+            <input
+              name="name"
+              class="field"
+              maxlength="150"
+              list="keyboard-models"
+              required
+              placeholder="例如：F1-88 / 豪皮管 / Neo80"
+            />
+            <datalist id="keyboard-models"></datalist>
           </label>
 
           <label class="field-group">
@@ -636,6 +656,59 @@
         </div>
       </div>
     </form>
+  </dialog>
+
+  <!-- ====================================================================== -->
+  <!-- Apple Sheet：整理同款不同配色鍵盤（不影響鍵盤總數，內膽各自獨立保留）   -->
+  <!-- ====================================================================== -->
+  <dialog id="organizer" class="sheet-dialog" aria-labelledby="organizer-title">
+    <div class="editor-form">
+      <div class="sheet-grabber mobile-only" aria-hidden="true"></div>
+
+      <div class="dialog-head">
+        <button type="button" id="organizer-close" class="btn btn--plain sheet-nav-btn">取消</button>
+        <h2 id="organizer-title" class="t-headline sheet-title">整理同款鍵盤</h2>
+        <button type="button" id="organizer-apply" class="btn btn--prominent sheet-save-btn">套用整理</button>
+      </div>
+
+      <div class="dialog-body">
+        <div class="organizer-banner">
+          <p class="t-footnote">
+            本工具會將同款不同配色的鍵盤統一「<strong>型號名稱</strong>」並把色彩／工藝移至「<strong>顏色／外觀版本</strong>」。每把鍵盤仍各自保留為獨立紀錄，<strong>不影響鍵盤總數</strong>，各自內膽與花費完全分開計算。
+          </p>
+          <label class="backup-check">
+            <input type="checkbox" id="organizer-auto-backup" checked />
+            <span class="t-footnote">套用前自動下載 JSON 備份檔（建議保留）</span>
+          </label>
+        </div>
+
+        <p class="list-section-header">待合併同款清單（可逐筆修改型號與配色名稱）</p>
+        <div id="organizer-groups" class="organizer-groups"></div>
+
+        <p class="list-section-header">手動挑選其他同款鍵盤加入合併</p>
+        <div class="sheet-group organizer-manual">
+          <div class="organizer-manual-controls">
+            <label class="field-group">
+              <span class="t-footnote t-secondary">鍵盤分區</span>
+              <select id="manual-section" class="field select-field">
+                <option value="regular">自有鍵盤</option>
+                <option value="borrowed">借用鍵盤</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span class="t-footnote t-secondary">統一後的型號名稱</span>
+              <input id="manual-model-name" class="field" maxlength="150" placeholder="例如：豪皮管 / F1-88" />
+            </label>
+          </div>
+          <div id="manual-candidates" class="manual-candidates"></div>
+          <div class="organizer-manual-actions">
+            <button type="button" id="manual-add-group" class="btn btn--tinted btn--compact">＋ 加入上方待合併清單</button>
+          </div>
+        </div>
+
+        <p id="organizer-error" class="form-error" role="alert" hidden></p>
+      </div>
+    </div>
   </dialog>
 
   <input type="file" id="import-file" accept=".json,application/json" hidden />

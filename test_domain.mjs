@@ -19,6 +19,10 @@ import {
   validateRecord,
   buildSavedRecord,
   prepareImportRecords,
+  keyboardProductKey,
+  colorwayLabel,
+  groupVisibleRecords,
+  detectKeyboardMergeSuggestions,
 } from "./domain.js";
 
 // 1. Date / Status / Amount checks (matching original test_dates.cjs)
@@ -241,4 +245,54 @@ assert.throws(
   /內膽影片連結/
 );
 
-console.log("All domain, validation, cost, URL, revision, import, and multi-build tests passed!");
+// 9. Keyboard product grouping & smart same-model merge suggestions
+const groupedSample = [
+  { id: "k1", name: "F1-88", category: "鍵盤套件", color: "原廠陽極黑", status: "owned" },
+  { id: "k2", name: "f1-88", category: "鍵盤套件", color: "bzb重陽黑", status: "owned" },
+  { id: "s1", name: "MX2A 橘", category: "軸體", color: "", status: "owned" },
+  { id: "b1", name: "豪皮管", category: "借用鍵盤", color: "陽極黑", status: "borrowed" },
+  { id: "b2", name: "豪皮管", category: "借用鍵盤", color: "銀色", status: "borrowed" },
+  { id: "k3", name: "豪皮管", category: "鍵盤套件", color: "紅", status: "owned" },
+];
+const grouped = groupVisibleRecords(groupedSample);
+assert.equal(grouped.length, 4); // F1-88 (2), MX2A 橘 (1), 借用豪皮管 (2), 自有豪皮管 (1)
+assert.equal(grouped[0].type, "keyboard_group");
+assert.equal(grouped[0].items.length, 2);
+assert.equal(grouped[1].type, "single");
+assert.equal(grouped[2].type, "keyboard_group");
+assert.equal(grouped[2].section, "borrowed");
+assert.equal(grouped[2].items.length, 2);
+assert.equal(grouped[3].type, "single"); // regular & borrowed stay cleanly separated
+assert.notEqual(keyboardProductKey(groupedSample[3]), keyboardProductKey(groupedSample[5]));
+assert.equal(colorwayLabel({ color: "" }, 1, 2), "配色 2");
+assert.equal(colorwayLabel({ color: "陽極黑" }, 0, 2), "陽極黑");
+
+const mergeInput = [
+  { id: "m1", name: "豪皮管黑色", category: "借用鍵盤", color: "陽極黑" },
+  { id: "m2", name: "豪皮管", category: "借用鍵盤", color: "" },
+  { id: "m3", name: "f188 原廠陽極黑", category: "鍵盤套件", color: "" },
+  { id: "m4", name: "f188 bzb重陽黑", category: "鍵盤套件", color: "" },
+  { id: "m5", name: "Keycult No. 1", category: "鍵盤套件", color: "銀" },
+  { id: "m6", name: "Keycult No. 2", category: "鍵盤套件", color: "黑" },
+  { id: "m7", name: "Neo65", category: "鍵盤套件", color: "白" },
+  { id: "m8", name: "Neo80", category: "鍵盤套件", color: "銀" },
+  { id: "m9", name: "Already Merged", category: "鍵盤套件", color: "黑" },
+  { id: "m10", name: "Already Merged", category: "鍵盤套件", color: "白" },
+];
+const mergeSuggestions = detectKeyboardMergeSuggestions(mergeInput);
+assert.equal(mergeSuggestions.length, 2);
+
+const f188Sug = mergeSuggestions.find((s) => s.suggestedName.toLowerCase() === "f188");
+assert.ok(f188Sug, "Expected f188 merge suggestion");
+assert.equal(f188Sug.members.length, 2);
+assert.equal(f188Sug.members.find((m) => m.record.id === "m3").suggestedColor, "原廠陽極黑");
+assert.equal(f188Sug.members.find((m) => m.record.id === "m4").suggestedColor, "bzb重陽黑");
+
+const haoSug = mergeSuggestions.find((s) => s.suggestedName === "豪皮管");
+assert.ok(haoSug, "Expected 豪皮管 merge suggestion");
+assert.equal(haoSug.section, "borrowed");
+assert.equal(haoSug.members.length, 2);
+assert.equal(haoSug.members.find((m) => m.record.id === "m1").suggestedColor, "陽極黑");
+assert.equal(haoSug.members.find((m) => m.record.id === "m2").suggestedColor, "");
+
+console.log("All domain, validation, cost, URL, revision, import, multi-build, and colorway grouping tests passed!");
