@@ -98,7 +98,7 @@ function toast(text) {
   }, 4500);
 }
 
-async function copyText(text, successMsg = "已複製，可直接貼至 B 站資訊欄") {
+async function copyText(text, successMsg = "已複製，可直接貼至 B 站資訊欄", triggerBtn = null) {
   if (!text) {
     toast("目前沒有可複製的內容");
     return;
@@ -106,6 +106,19 @@ async function copyText(text, successMsg = "已複製，可直接貼至 B 站資
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
+      if (triggerBtn && triggerBtn.isConnected) {
+        const originalText = triggerBtn.dataset.origLabel || triggerBtn.textContent;
+        triggerBtn.dataset.origLabel = originalText;
+        triggerBtn.textContent = "✓ 已複製";
+        triggerBtn.classList.add("is-copied");
+        clearTimeout(Number(triggerBtn.dataset.copyTimer || 0));
+        triggerBtn.dataset.copyTimer = String(
+          setTimeout(() => {
+            triggerBtn.textContent = originalText;
+            triggerBtn.classList.remove("is-copied");
+          }, 1600)
+        );
+      }
       toast(successMsg);
       return;
     }
@@ -200,6 +213,15 @@ function formatFirestoreError(err, fallback) {
 // ============================================================================
 async function loadRecords() {
   assertOwnerSession();
+  const container = $("#records");
+  if (container && records.length === 0) {
+    const loading = el("div", undefined, "empty");
+    loading.append(
+      el("strong", "正在同步收藏紀錄…"),
+      el("p", "從 Cloud Firestore 載入你的私人外設資料。", "empty-desc")
+    );
+    container.replaceChildren(loading);
+  }
   const { db, fsMod } = fb;
   const snapshot = await fsMod.getDocs(fsMod.collection(db, COLLECTION_NAME));
   const list = [];
@@ -354,7 +376,9 @@ function createKeyboardBuildsBlock(record) {
 
     const copyBtn = el("button", "複製配置", "btn-mini");
     copyBtn.type = "button";
-    copyBtn.addEventListener("click", () => copyText(text, `已複製「${record.name}」配置，可直接貼到 B 站`));
+    copyBtn.addEventListener("click", () =>
+      copyText(text, `已複製「${record.name}」配置，可直接貼到 B 站`, copyBtn)
+    );
     bar.append(copyBtn);
 
     const textBox = el("div", text, "config build-text");
@@ -398,7 +422,9 @@ function createKeyboardBuildsBlock(record) {
 
       const copyOne = el("button", "複製", "btn-mini");
       copyOne.type = "button";
-      copyOne.addEventListener("click", () => copyText(text, `已複製「${record.name} · ${title}」配置`));
+      copyOne.addEventListener("click", () =>
+        copyText(text, `已複製「${record.name} · ${title}」配置`, copyOne)
+      );
       right.append(copyOne);
 
       head.append(right);
@@ -432,7 +458,11 @@ function createKeyboardBuildsBlock(record) {
   const copyAllBtn = el("button", "複製全部", "btn-mini");
   copyAllBtn.type = "button";
   copyAllBtn.addEventListener("click", () =>
-    copyText(formatBuildsText(rawBuilds), `已複製「${record.name}」全部 ${rawBuilds.length} 組內膽配置`)
+    copyText(
+      formatBuildsText(rawBuilds),
+      `已複製「${record.name}」全部 ${rawBuilds.length} 組內膽配置`,
+      copyAllBtn
+    )
   );
 
   tabsBar.append(tabsGroup, copyAllBtn);
@@ -447,11 +477,12 @@ function createKeyboardBuildsBlock(record) {
 function render() {
   renderCategoryNav();
 
+  const lateCount = records.filter((r) => r.status === "preorder" && eta(r).late).length;
   $("#owned-count").textContent = String(records.filter((r) => r.status === "owned").length);
   $("#pending-count").textContent = String(records.filter((r) => r.status === "preorder").length);
-  $("#late-count").textContent = String(
-    records.filter((r) => r.status === "preorder" && eta(r).late).length
-  );
+  $("#late-count").textContent = String(lateCount);
+  const lateMetric = $("#late-metric");
+  if (lateMetric) lateMetric.classList.toggle("has-alert", lateCount > 0);
 
   // 計算同款鍵盤不同顏色／版本的總把數（每筆仍計為獨立一把鍵盤）
   const modelCounts = new Map();
@@ -497,15 +528,40 @@ function render() {
 
   if (!visible.length) {
     const empty = el("div", undefined, "empty");
+    const hasFilters = Boolean(query || status || activeGroup !== "all");
     empty.append(
-      el("strong", records.length ? "沒有符合的紀錄" : "讓收藏從第一筆開始"),
+      el("strong", records.length ? "沒有符合條件的外設" : "讓收藏從第一筆開始"),
       el(
-        "span",
+        "p",
         records.length
-          ? "調整搜尋或篩選條件。"
-          : "按右上角「新增外設」或使用「匯入 JSON」載入既有收藏。"
+          ? "目前搜尋或分類條件下尚無紀錄，可清除條件或直接新增外設。"
+          : "點擊「新增外設」建立第一筆紀錄，或匯入既有 JSON 備份檔。",
+        "empty-desc"
       )
     );
+    const actionsRow = el("div", undefined, "empty-actions");
+    if (records.length && hasFilters) {
+      const resetBtn = el("button", "清除篩選條件", "btn btn-outline btn-sm");
+      resetBtn.type = "button";
+      resetBtn.addEventListener("click", () => {
+        activeGroup = "all";
+        $("#search").value = "";
+        $("#status-filter").value = "";
+        render();
+      });
+      actionsRow.append(resetBtn);
+    }
+    const addBtn = el("button", records.length ? "＋ 新增外設" : "＋ 新增第一筆外設", "btn btn-primary btn-sm");
+    addBtn.type = "button";
+    addBtn.addEventListener("click", () => openEditor());
+    actionsRow.append(addBtn);
+    if (!records.length) {
+      const importBtn = el("button", "匯入 JSON", "btn btn-outline btn-sm");
+      importBtn.type = "button";
+      importBtn.addEventListener("click", () => $("#import-file").click());
+      actionsRow.append(importBtn);
+    }
+    empty.append(actionsRow);
     container.append(empty);
     return;
   }
@@ -736,7 +792,11 @@ function renderBuildsEditor() {
     const copyBuildBtn = el("button", "複製此內膽", "btn-mini");
     copyBuildBtn.type = "button";
     copyBuildBtn.addEventListener("click", () =>
-      copyText(formatBuildForBilibili(build), "已複製此內膽配置，可直接貼至 B 站資訊欄")
+      copyText(
+        formatBuildForBilibili(build),
+        "已複製此內膽配置，可直接貼至 B 站資訊欄",
+        copyBuildBtn
+      )
     );
     previewHead.append(copyBuildBtn);
     previewBox.append(previewHead, previewPre);
@@ -817,6 +877,7 @@ function openEditor(record = null, options = {}) {
   form.reset();
   showError("#form-error", "");
   $("#editor-title").textContent = titleOverride || (record ? "編輯外設" : "新增外設");
+  $("#save").textContent = record ? "儲存變更" : "新增紀錄";
   $("#delete").hidden = !record;
 
   const defaultCategory =
@@ -1084,7 +1145,18 @@ $("#delete").addEventListener("click", async () => {
   }
 });
 
-$("#close").addEventListener("click", () => $("#editor").close());
+const editorDialog = $("#editor");
+let backdropPressStarted = false;
+editorDialog.addEventListener("pointerdown", (event) => {
+  backdropPressStarted = event.target === editorDialog;
+});
+editorDialog.addEventListener("click", (event) => {
+  if (backdropPressStarted && event.target === editorDialog) {
+    editorDialog.close();
+  }
+  backdropPressStarted = false;
+});
+$("#close").addEventListener("click", () => editorDialog.close());
 $("#add").addEventListener("click", () => openEditor());
 $("#record-form").elements.category.addEventListener("input", syncEditorLayout);
 $("#record-form").elements.status.addEventListener("change", () => {
