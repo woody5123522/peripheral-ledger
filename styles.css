@@ -1863,6 +1863,325 @@ select.field option {
   flex-wrap: wrap;
 }
 
+/* ============================================================================
+ * 同款鍵盤配色切換（產品卡 Segmented 切換 + 編輯器分頁列 + 整理工作表）
+ * ============================================================================ */
+.toolbar-text-btn.has-suggestions {
+  background: var(--blue-bg);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.card-colorway-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  margin-top: var(--space-2);
+  border-radius: 10px;
+  background: var(--segment-track);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+
+.card-colorway-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.colorway-tab {
+  flex: 1 0 auto;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--label-2);
+  font-size: var(--text-caption-1);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) ease-out, color var(--dur-fast) ease-out, box-shadow var(--dur-fast) ease-out;
+}
+
+.colorway-tab:hover {
+  color: var(--label);
+}
+
+.colorway-tab[aria-selected="true"] {
+  background: var(--segment-selected);
+  color: var(--label);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.editor-colorways {
+  background: var(--bg-cell);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.editor-colorways-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.editor-colorway-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.editor-colorway-tab {
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  border: 0;
+  background: var(--fill-2);
+  color: var(--label);
+  font-size: var(--text-footnote);
+  font-weight: 500;
+  transition: background-color var(--dur-fast) ease-out, color var(--dur-fast) ease-out;
+}
+
+.editor-colorway-tab:hover {
+  background: var(--fill);
+}
+
+.editor-colorway-tab[aria-selected="true"] {
+  background: var(--accent-fill);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.editor-colorway-add {
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  border: 0;
+  background: var(--blue-bg);
+  color: var(--accent-text);
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  transition: background-color var(--dur-fast) ease-out;
+}
+
+.editor-colorway-add:hover {
+  background: var(--fill);
+}
+
+/* 整理同款鍵盤工作表 */
+.organizer-banner {
+  background: var(--bg-cell);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.organizer-banner p {
+  margin: 0;
+  color: var(--label-2);
+  line-height: 1.55;
+}
+
+.organizer-banner strong {
+  color: var(--label);
+}
+
+.backup-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--label);
+  font-weight: 500;
+}
+
+.backup-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.organizer-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.organizer-empty {
+  background: var(--bg-cell);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  text-align: center;
+  color: var(--label-2);
+}
+
+.organizer-group-card {
+  background: var(--bg-cell);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.organizer-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.organizer-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.organizer-group-toggle input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.organizer-name-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2);
+  align-items: end;
+}
+
+.organizer-members {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 0.5px solid var(--separator);
+}
+
+.organizer-member-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 210px);
+  gap: var(--space-3);
+  align-items: center;
+  padding: 6px 0;
+}
+
+.organizer-member-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.organizer-member-orig {
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  color: var(--label);
+  overflow-wrap: anywhere;
+}
+
+.organizer-member-meta {
+  font-size: var(--text-caption-1);
+  color: var(--label-2);
+}
+
+.organizer-member-color {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--fill-2);
+  color: var(--label);
+  font-size: var(--text-footnote);
+}
+
+.organizer-manual {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.organizer-manual-controls {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: var(--space-3);
+}
+
+.manual-candidates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+.manual-candidate-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-2);
+  cursor: pointer;
+  font-size: var(--text-caption-1);
+}
+
+.manual-candidate-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.manual-candidate-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.manual-candidate-text strong {
+  color: var(--label);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.manual-candidate-text span {
+  color: var(--label-2);
+  overflow-wrap: anywhere;
+}
+
+.organizer-manual-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 680px) {
+  .organizer-member-row,
+  .organizer-manual-controls {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---------- Toast 浮動就地通知（功能層 Liquid Glass） ---------- */
 .toast {
   position: fixed;

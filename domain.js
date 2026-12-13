@@ -728,3 +728,217 @@ export function prepareImportRecords(payload, idGenerator, nowIso = new Date().t
   }
   return records;
 }
+
+// ============================================================================
+// 同款鍵盤不同配色：產品聚合顯示 & 資料庫整理合併偵測（不影響鍵盤總數）
+// ============================================================================
+export function keyboardSectionKey(category = "") {
+  return category === "借用鍵盤" ? "borrowed" : "regular";
+}
+
+export function normalizeModelName(name = "") {
+  return String(name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+export function keyboardProductKey(record) {
+  return `kb::${keyboardSectionKey(record?.category)}::${normalizeModelName(record?.name)}`;
+}
+
+export function colorwayLabel(record, index = 0, total = 1) {
+  const color = String(record?.color || "").trim();
+  if (color) return color;
+  return total > 1 ? `配色 ${index + 1}` : "預設配色";
+}
+
+/**
+ * 將已篩選排序的紀錄依「同款鍵盤（同分區 + 同正規化型號名）」聚合成單一產品卡；
+ * 每把實體鍵盤仍維持獨立紀錄與獨立內膽，不影響鍵盤總數計算。
+ */
+export function groupVisibleRecords(visibleRecords = []) {
+  const entries = [];
+  const kbGroups = new Map();
+
+  for (const record of visibleRecords) {
+    if (categoryGroup(record.category) !== "keyboard" || !normalizeModelName(record.name)) {
+      entries.push({
+        type: "single",
+        key: record.id || `rec-${entries.length}`,
+        name: record.name || "",
+        section: null,
+        items: [record],
+      });
+      continue;
+    }
+
+    const key = keyboardProductKey(record);
+    let group = kbGroups.get(key);
+    if (!group) {
+      group = {
+        type: "single",
+        key,
+        name: record.name.trim(),
+        section: keyboardSectionKey(record.category),
+        items: [],
+      };
+      kbGroups.set(key, group);
+      entries.push(group);
+    }
+    group.items.push(record);
+    if (group.items.length > 1) {
+      group.type = "keyboard_group";
+    }
+  }
+
+  return entries;
+}
+
+const COLOR_FINISH_RE =
+  /(?:陽極|阳极|重陽|重阳|電泳|电泳|噴塗|喷涂|噴粉|喷粉|霧面|雾面|亮面|拉絲|拉丝|原廠|原厂|氧化|塗層|涂层|雙色|双色|撞色|全黑|全白|純白|纯白|蒂芙尼|亞麻|亚麻|奶白|米白|香檳|香槟|酒紅|酒红|軍綠|军绿|墨綠|墨绿|深灰|淺灰|浅灰|暗灰|銀灰|银灰|太空灰|槍灰|枪灰|閃黑|闪黑|閃白|闪白|閃銀|闪银|碳纖|碳纤|透明|半透|黑透|磨砂|微弧|bzb|ano|anodized|e-?white|coat(?:ed|ing)?|raw|silver|black|white|red|blue|green|gr[ae]y|pink|purple|gold|brass|copper|bronze|navy|olive|beige|cream|champagne|burgundy|wine|teal|lilac|lavender|sand|mocha|coffee|titanium|graphite|charcoal|smoke|clear|poly|pc\b|黑色|白色|銀色|银色|灰色|紅色|红色|藍色|蓝色|綠色|绿色|粉色|紫色|黃色|黄色|金色|銅色|铜色|棕色|橘色|橙色|青色|[黑白銀灰紅藍綠粉紫黃銅橘橙]色?$)/i;
+
+const TRAILING_COLOR_SUFFIX_RE =
+  /[\s\-_/（(]*((?:原廠|原厂|bzb|陽極|阳极|重陽|重阳|電泳|电泳|噴塗|喷涂|噴粉|喷粉|霧面|雾面|亮面|拉絲|拉丝|微弧|全|純|纯|深|淺|浅|暗|閃|闪|黑|白|銀|银|灰|紅|红|藍|蓝|綠|绿|粉|紫|黃|黄|金|銅|铜|棕|橘|橙|青|米|奶|蒂芙尼|酒紅|酒红|軍綠|军绿|墨綠|墨绿|香檳|香槟|槍灰|枪灰|太空灰)+(?:色|底|款|版|塗層|涂层)?)[）)]*$/i;
+
+function canonicalBaseKey(str) {
+  return String(str || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s\-_]+/g, "");
+}
+
+function splitModelAndVariant(rawName) {
+  const name = String(rawName || "").trim().replace(/\s+/g, " ");
+  if (!name) return { base: "", variant: "" };
+
+  // 1. 空白分隔（例如 "f188 原廠陽極黑"、"f188 bzb重陽黑"、"F1-88 陽極銀"）
+  const parts = name.split(" ");
+  if (parts.length >= 2) {
+    for (let cut = parts.length - 1; cut >= 1; cut--) {
+      const head = parts.slice(0, cut).join(" ").trim();
+      const tail = parts.slice(cut).join(" ").trim();
+      if (head.length >= 2 && COLOR_FINISH_RE.test(tail)) {
+        return { base: head, variant: tail };
+      }
+    }
+  }
+
+  // 2. 無空白黏貼色彩／工藝後綴（例如 "豪皮管黑色"、"豪皮管陽極黑"）
+  const suffixMatch = TRAILING_COLOR_SUFFIX_RE.exec(name);
+  if (suffixMatch && suffixMatch.index >= 2) {
+    const head = name.slice(0, suffixMatch.index).trim();
+    const tail = suffixMatch[1].trim();
+    if (head.length >= 2 && tail && COLOR_FINISH_RE.test(tail)) {
+      return { base: head, variant: tail };
+    }
+  }
+
+  return { base: name, variant: "" };
+}
+
+/**
+ * 掃描所有鍵盤紀錄，自動偵測「疑似同款不同配色但型號名稱尚未統一」的候選合併組。
+ * 僅回傳建議清單供使用者檢視、微調與確認，絕不自動修改資料。
+ */
+export function detectKeyboardMergeSuggestions(allRecords = []) {
+  const suggestions = [];
+  const bySection = { regular: [], borrowed: [] };
+
+  for (const r of allRecords) {
+    if (categoryGroup(r.category) !== "keyboard") continue;
+    if (!String(r.name || "").trim()) continue;
+    bySection[keyboardSectionKey(r.category)].push(r);
+  }
+
+  for (const section of ["regular", "borrowed"]) {
+    const list = bySection[section];
+    if (list.length < 2) continue;
+
+    // 計算每筆紀錄的候選基礎型號與剝離出的配色片段
+    const parsed = list.map((record) => {
+      const rawName = record.name.trim().replace(/\s+/g, " ");
+      const split = splitModelAndVariant(rawName);
+      return {
+        record,
+        rawName,
+        rawCanon: canonicalBaseKey(rawName),
+        base: split.base,
+        baseCanon: canonicalBaseKey(split.base),
+        variant: split.variant,
+      };
+    });
+
+    // 若某筆的完整名稱剛好是另一筆的基礎型號前綴（例如 "豪皮管" 與 "豪皮管黑色"），優先採用較短完整名稱作為基準
+    const canonBuckets = new Map();
+    for (const item of parsed) {
+      const bucketKey = item.baseCanon || item.rawCanon;
+      if (!bucketKey || bucketKey.length < 2) continue;
+      if (!canonBuckets.has(bucketKey)) canonBuckets.set(bucketKey, []);
+      canonBuckets.get(bucketKey).push(item);
+    }
+
+    for (const [canonKey, items] of canonBuckets.entries()) {
+      if (items.length < 2) continue;
+
+      // 若組內所有紀錄已經擁有完全相同的正規化名稱，代表早已歸在同一產品卡，不重複提醒
+      const distinctNormalizedNames = new Set(items.map((it) => normalizeModelName(it.record.name)));
+      if (distinctNormalizedNames.size <= 1) continue;
+
+      // 挑選最乾淨的建議統一型號名稱（優先無變體後綴的原名，其次最常見的 base 寫法）
+      const exactMatches = items.filter((it) => !it.variant);
+      let suggestedName = exactMatches.length ? exactMatches[0].rawName : items[0].base;
+      if (!exactMatches.length) {
+        const freq = new Map();
+        for (const it of items) {
+          const candidate = it.base || it.rawName;
+          freq.set(candidate, (freq.get(candidate) || 0) + 1);
+        }
+        let bestCount = -1;
+        for (const [cand, count] of freq.entries()) {
+          if (
+            count > bestCount ||
+            (count === bestCount && cand.includes("-") && !suggestedName.includes("-"))
+          ) {
+            bestCount = count;
+            suggestedName = cand;
+          }
+        }
+      }
+
+      const members = items.map((it) => {
+        const existingColor = String(it.record.color || "").trim();
+        const extracted = it.variant.trim();
+        let suggestedColor = existingColor;
+        if (!suggestedColor && extracted) {
+          suggestedColor = extracted;
+        } else if (
+          existingColor &&
+          extracted &&
+          extracted.length > existingColor.length &&
+          extracted.toLowerCase().includes(existingColor.toLowerCase())
+        ) {
+          // 若原名稱後綴比 color 更完整（如「原廠陽極黑」包含「黑」），採用更完整描述
+          suggestedColor = extracted;
+        }
+        return {
+          record: it.record,
+          currentName: it.rawName,
+          currentColor: existingColor,
+          extractedVariant: extracted,
+          suggestedColor,
+        };
+      });
+
+      suggestions.push({
+        id: `${section}::${canonKey}`,
+        section,
+        suggestedName,
+        members,
+      });
+    }
+  }
+
+  return suggestions;
+}
+
