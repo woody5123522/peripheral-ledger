@@ -64,8 +64,9 @@
   --radius-2xl: 32px;
   --radius-pill: 9999px;
 
-  /* 字體堆疊（優先本機幾何無襯線，零第三方字型請求） */
-  --font: "Google Sans", "Product Sans", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  /* 字體堆疊（優先本機清晰飽滿無襯線，零第三方字型請求） */
+  --font: "PingFang TC", "Hiragino Sans", "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-nav: "Segoe UI", "PingFang TC", "Hiragino Sans", "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
 
   /* 動效節奏（Material 3 Expressive 輕盈彈性曲線） */
@@ -475,9 +476,10 @@ code {
 }
 
 .brand-name {
-  font-size: 1.0625rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-family: var(--font-nav);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   color: var(--gs-ink);
 }
 
@@ -657,47 +659,50 @@ code {
   pointer-events: auto;
   max-width: 1380px;
   margin: 0 auto;
-  min-height: 60px;
-  padding: 6px 10px 6px 16px;
+  min-height: 64px;
+  padding: 6px 12px 6px 20px;
   border-radius: var(--radius-pill);
   background: var(--gs-pill-bg);
   -webkit-backdrop-filter: blur(22px) saturate(160%);
   backdrop-filter: blur(22px) saturate(160%);
   border: 1px solid var(--gs-pill-border);
   box-shadow: var(--gs-pill-shadow);
+  font-family: var(--font-nav);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
 }
 
 .nav-leading,
 .nav-trailing {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 
 .desktop-nav {
   display: none;
   align-items: center;
-  gap: 2px;
-  margin-left: 8px;
+  gap: 8px;
+  margin-left: 16px;
 }
 
 .nav-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 14px;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 15px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--gs-ink-2);
-  font-size: 0.875rem;
-  font-weight: 400;
+  font-family: var(--font-nav);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
@@ -710,33 +715,45 @@ code {
 .nav-link[aria-pressed="true"] {
   background: var(--gs-surface-mist);
   color: var(--gs-blue);
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .nav-link .category-count {
-  font-size: 0.72rem;
+  font-family: var(--font-nav);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.2;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(25, 28, 29, 0.06);
   color: var(--gs-ink-muted);
 }
 
 .nav-link[aria-pressed="true"] .category-count {
+  background: rgba(11, 87, 208, 0.12);
   color: var(--gs-blue);
 }
 
 .nav-desktop-tools {
   display: none;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
+  margin-right: 4px;
 }
 
 .nav-tool-btn {
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 40px;
+  padding: 0 14px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--gs-ink-2);
-  font-size: 0.84rem;
-  font-weight: 500;
+  font-family: var(--font-nav);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
@@ -752,9 +769,12 @@ code {
 }
 
 .nav-cta {
-  min-height: 42px;
-  padding: 0 20px;
-  font-size: 0.875rem;
+  min-height: 44px;
+  padding: 0 22px;
+  font-family: var(--font-nav);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
 }
 
 /* 更多選單（窄螢幕收合工具） */
@@ -853,15 +873,17 @@ code {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 15px;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--gs-outline-variant);
   background: #ffffff;
   color: var(--gs-ink-2);
-  font-size: 0.84rem;
-  font-weight: 500;
+  font-family: var(--font-nav);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
   white-space: nowrap;
   box-shadow: 0 1px 4px rgba(25, 28, 29, 0.05);
 }
@@ -873,8 +895,10 @@ code {
 }
 
 .cat-chip .category-count {
-  font-size: 0.72rem;
-  opacity: 0.78;
+  font-family: var(--font-nav);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+  opacity: 0.82;
 }
 
 /* ============================================================================
@@ -889,7 +913,7 @@ code {
 .store-hero {
   border-radius: var(--radius-2xl);
   background: linear-gradient(135deg, #ecebfd 0%, #f4f3ff 54%, #e9f1fe 100%);
-  padding: clamp(24px, 4vw, 48px);
+  padding: clamp(22px, 3vw, 36px) clamp(24px, 4vw, 44px);
   margin-bottom: 36px;
   border: 1px solid rgba(25, 28, 29, 0.05);
 }
@@ -897,29 +921,21 @@ code {
 .hero-content {
   display: grid;
   gap: 28px;
-  align-items: end;
+  align-items: center;
 }
 
 .hero-eyebrow {
   letter-spacing: 0.06em;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .hero-title {
-  margin: 0 0 12px;
-  font-size: clamp(2rem, 4vw, 3.125rem);
-  font-weight: 500;
-  line-height: 1.14;
-  letter-spacing: -0.025em;
-  color: var(--gs-ink);
-}
-
-.hero-subtitle {
   margin: 0;
-  max-width: 640px;
-  font-size: clamp(0.95rem, 1.3vw, 1.0625rem);
-  line-height: 1.6;
-  color: var(--gs-ink-2);
+  font-size: clamp(2rem, 3.8vw, 3rem);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: 0.01em;
+  color: var(--gs-ink);
 }
 
 /* 次分類膠囊切換（鍵盤／借用鍵盤、鍵帽／個性） */
@@ -1037,10 +1053,10 @@ code {
 
 .section-heading {
   margin: 0;
-  font-size: clamp(1.5rem, 2.6vw, 2.125rem);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.25;
   color: var(--gs-ink);
 }
 

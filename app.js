@@ -606,14 +606,6 @@ function renderCategoryNav() {
   if (lineupHeading) {
     lineupHeading.textContent = LINEUP_HEADINGS[titleKey] || "探索全系列藏品";
   }
-
-  const subtitle = $("#hero-subtitle");
-  if (subtitle) {
-    const kbTotal = records.filter((r) => categoryGroup(r.category) === "keyboard").length;
-    subtitle.textContent = records.length
-      ? `已收錄 ${records.length} 筆私人外設，包含 ${kbTotal} 把鍵盤。點選任意藏品即可開啟 Pixel 風格規格介紹、配色切換與 B 站內膽複製。`
-      : "點選右上角「新增外設」或匯入 JSON 備份，打造專屬你的 Google Store 風格外設展間。";
-  }
 }
 
 function createKeyboardCostsSection(record) {
