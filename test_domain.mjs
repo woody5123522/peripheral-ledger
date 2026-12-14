@@ -23,6 +23,7 @@ import {
   colorwayLabel,
   groupVisibleRecords,
   detectKeyboardMergeSuggestions,
+  inferColorwayFinish,
 } from "./domain.js";
 
 // 1. Date / Status / Amount checks (matching original test_dates.cjs)
@@ -295,4 +296,17 @@ assert.equal(haoSug.members.length, 2);
 assert.equal(haoSug.members.find((m) => m.record.id === "m1").suggestedColor, "陽極黑");
 assert.equal(haoSug.members.find((m) => m.record.id === "m2").suggestedColor, "");
 
-console.log("All domain, validation, cost, URL, revision, import, multi-build, and colorway grouping tests passed!");
+// 10. Google Store hardware finish mapping
+assert.equal(inferColorwayFinish("原廠陽極黑"), "obsidian");
+assert.equal(inferColorwayFinish("bzb重陽黑"), "obsidian");
+assert.equal(inferColorwayFinish("冰霜紫"), "frost");
+assert.equal(inferColorwayFinish("重陽銀"), "silver");
+assert.equal(inferColorwayFinish("電泳奶白"), "porcelain");
+assert.equal(inferColorwayFinish("木槿桃紅"), "coral");
+assert.equal(inferColorwayFinish("開心果綠"), "sage");
+assert.equal(inferColorwayFinish("海軍藍"), "navy");
+assert.equal(inferColorwayFinish("香檳金銅底"), "champagne");
+assert.equal(inferColorwayFinish("", 0), "frost");
+assert.equal(inferColorwayFinish("", 1), "obsidian");
+
+console.log("All domain, validation, cost, URL, revision, import, multi-build, colorway grouping, and finish tests passed!");

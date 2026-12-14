@@ -9,10 +9,9 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self'; font-src 'self'; img-src 'self' data:; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseappcheck.googleapis.com https://www.gstatic.com https://www.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'none';"
   />
-  <title>藏鍵 · 個人外設紀錄</title>
-  <meta name="description" content="藏鍵 Peripheral Ledger — 個人專屬客製化鍵盤與外設收藏紀錄。" />
-  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <title>藏鍵 · Peripheral Store</title>
+  <meta name="description" content="藏鍵 Peripheral Ledger — 個人專屬客製化鍵盤與外設展間紀錄。" />
+  <meta name="theme-color" content="#ffffff" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -21,434 +20,365 @@
   <!-- 個人專屬登入閘門（僅 Email + 密碼登入，無註冊功能，關閉分頁即登出）     -->
   <!-- ====================================================================== -->
   <section id="auth" class="auth" aria-label="私人收藏庫登入">
-    <div class="auth-card card">
-      <div class="auth-brand-row">
-        <div class="brand">
-          <span class="brand-emblem" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2.5" y="3.5" width="19" height="17" rx="4.5" />
-              <rect x="6.2" y="6.2" width="11.6" height="9.6" rx="2.4" />
-              <path d="M9.5 11h5" />
-            </svg>
-          </span>
-          <div class="brand-text">
-            <span class="brand-name t-headline">藏鍵</span>
-            <span class="brand-sub t-caption-2 t-secondary">PERIPHERAL LEDGER</span>
+    <div class="auth-shell">
+      <div class="auth-card">
+        <div class="auth-brand-row">
+          <div class="brand">
+            <span class="brand-emblem" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <rect x="2" y="5" width="24" height="18" rx="6" fill="#191C1D" />
+                <rect x="5.5" y="8.5" width="17" height="5.5" rx="2.75" fill="#ECEBFD" />
+                <circle cx="9.2" cy="11.25" r="1.4" fill="#4285F4" />
+                <circle cx="14" cy="11.25" r="1.4" fill="#EA4335" />
+                <circle cx="18.8" cy="11.25" r="1.4" fill="#34A853" />
+                <rect x="9.5" y="17" width="9" height="2.2" rx="1.1" fill="#FABB05" />
+              </svg>
+            </span>
+            <div class="brand-text">
+              <span class="brand-name">藏鍵 Store</span>
+              <span class="brand-sub">PERIPHERAL LEDGER</span>
+            </div>
           </div>
+          <span class="pill-tag pill-tag--sky">Private</span>
         </div>
-        <span class="lock-tag t-caption-1 t-secondary">
-          <svg class="icon-xs" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3.5" y="7" width="9" height="6.5" rx="1.6" />
-            <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
-          </svg>
-          <span>Private</span>
-        </span>
-      </div>
 
-      <h1 id="auth-title" class="auth-title t-title-2">開啟私人收藏庫</h1>
-      <p id="auth-help" class="auth-help t-subhead t-secondary">
-        僅限唯一擁有者帳號存取。採單一分頁工作階段驗證，關閉分頁即自動登出。
-      </p>
+        <h1 id="auth-title" class="auth-title">開啟私人外設展間</h1>
+        <p id="auth-help" class="auth-help">
+          僅限唯一擁有者帳號存取。採單一分頁工作階段驗證，關閉分頁即自動登出。
+        </p>
 
-      <div id="config-notice" class="config-notice" hidden role="status">
-        <span class="notice-tag mono">SETUP REQUIRED</span>
-        <p id="config-notice-text" class="t-footnote">
-          尚未完成 Firebase 專案或擁有者 UID 設定。請編輯 <code>firebase-config.js</code> 填入
-          <code>firebaseConfig</code> 與 <code>OWNER_UID</code>，並發佈 <code>firestore.rules</code> 後重新整理頁面。
+        <div id="config-notice" class="config-notice" hidden role="status">
+          <span class="notice-tag mono">SETUP REQUIRED</span>
+          <p id="config-notice-text">
+            尚未完成 Firebase 專案或擁有者 UID 設定。請編輯 <code>firebase-config.js</code> 填入
+            <code>firebaseConfig</code> 與 <code>OWNER_UID</code>，並發佈 <code>firestore.rules</code> 後重新整理頁面。
+          </p>
+        </div>
+
+        <form id="auth-form" class="auth-form" novalidate>
+          <label class="field-group">
+            <span class="field-label">電子郵件</span>
+            <input
+              id="email"
+              name="email"
+              class="field"
+              type="email"
+              maxlength="254"
+              autocomplete="username"
+              placeholder="owner@example.com"
+              required
+            />
+          </label>
+          <label class="field-group">
+            <span class="field-label">密碼</span>
+            <input
+              id="password"
+              name="password"
+              class="field"
+              type="password"
+              minlength="6"
+              maxlength="256"
+              autocomplete="current-password"
+              placeholder="輸入帳號密碼"
+              required
+            />
+          </label>
+          <button id="auth-submit" type="submit" class="btn btn--blue btn--block">登入展間</button>
+        </form>
+
+        <p id="auth-error" class="form-error" role="alert" hidden></p>
+
+        <p class="auth-footnote">
+          不開放註冊、不寫入追蹤 Cookie，亦不載入任何第三方字型或分析服務。
         </p>
       </div>
-
-      <form id="auth-form" class="auth-form" novalidate>
-        <label class="field-group">
-          <span class="t-footnote t-secondary">電子郵件</span>
-          <input
-            id="email"
-            name="email"
-            class="field"
-            type="email"
-            maxlength="254"
-            autocomplete="username"
-            placeholder="owner@example.com"
-            required
-          />
-        </label>
-        <label class="field-group">
-          <span class="t-footnote t-secondary">密碼</span>
-          <input
-            id="password"
-            name="password"
-            class="field"
-            type="password"
-            minlength="6"
-            maxlength="256"
-            autocomplete="current-password"
-            placeholder="輸入帳號密碼"
-            required
-          />
-        </label>
-        <button id="auth-submit" type="submit" class="btn btn--prominent btn--block">開啟收藏庫</button>
-      </form>
-
-      <p id="auth-error" class="form-error" role="alert" hidden></p>
-
-      <p class="auth-footnote t-caption-1 t-secondary">
-        不開放註冊、不寫入追蹤 Cookie，亦不載入任何第三方字型或分析服務。
-      </p>
     </div>
   </section>
 
   <!-- ====================================================================== -->
-  <!-- 主應用程式介面（Apple HIG 兩層架構：寬螢幕 Split Sidebar / 窄螢幕 Tab Bar）-->
+  <!-- Google Store 風格主介面：頂部懸浮膠囊導覽列 + Pixel 風格產品展間         -->
   <!-- ====================================================================== -->
   <div id="app" class="app" hidden>
-    <div id="split-shell" class="split">
-      <!-- 寬螢幕（≥ 900px）左側 Liquid Glass 側邊欄（純導覽，不在底部放關鍵動作） -->
-      <aside id="sidebar" class="sidebar glass" aria-label="外設分類導覽">
-        <div class="sidebar-header">
-          <div class="brand">
+    <!-- Google Store 標誌性懸浮白色磨砂膠囊導覽列 -->
+    <header class="store-header">
+      <div class="store-pill-nav">
+        <div class="nav-leading">
+          <button type="button" class="brand brand-home-btn" data-group="all" aria-label="回到全部外設">
             <span class="brand-emblem" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2.5" y="3.5" width="19" height="17" rx="4.5" />
-                <rect x="6.2" y="6.2" width="11.6" height="9.6" rx="2.4" />
-                <path d="M9.5 11h5" />
+              <svg viewBox="0 0 28 28" fill="none">
+                <rect x="2" y="5" width="24" height="18" rx="6" fill="#191C1D" />
+                <rect x="5.5" y="8.5" width="17" height="5.5" rx="2.75" fill="#ECEBFD" />
+                <circle cx="9.2" cy="11.25" r="1.4" fill="#4285F4" />
+                <circle cx="14" cy="11.25" r="1.4" fill="#EA4335" />
+                <circle cx="18.8" cy="11.25" r="1.4" fill="#34A853" />
+                <rect x="9.5" y="17" width="9" height="2.2" rx="1.1" fill="#FABB05" />
               </svg>
             </span>
-            <div class="brand-text">
-              <span class="brand-name t-headline">藏鍵</span>
-              <span class="brand-sub t-caption-2 t-secondary">PERIPHERAL LEDGER</span>
-            </div>
-          </div>
-          <span id="owner-badge" class="owner-pill t-caption-1 t-secondary" title="唯一擁有者工作階段">Private</span>
+            <span class="brand-name">藏鍵</span>
+          </button>
+
+          <nav class="nav-links desktop-nav" aria-label="外設分類導覽">
+            <button type="button" class="nav-link" data-group="all" aria-current="page" aria-pressed="true">
+              <span>全部</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+            <button type="button" class="nav-link" data-group="keyboard" aria-pressed="false">
+              <span>鍵盤</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+            <button type="button" class="nav-link" data-group="keycap" aria-pressed="false">
+              <span>鍵帽</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+            <button type="button" class="nav-link" data-group="switch" aria-pressed="false">
+              <span>軸體</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+            <button type="button" class="nav-link" data-group="mouse" aria-pressed="false">
+              <span>滑鼠</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+            <button type="button" class="nav-link" data-group="mousepad" aria-pressed="false">
+              <span>滑鼠墊</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+            <button type="button" class="nav-link" data-group="other" aria-pressed="false" hidden>
+              <span>其他</span>
+              <span class="category-count mono" aria-hidden="true">0</span>
+            </button>
+          </nav>
         </div>
 
-        <p class="sidebar-section-title t-caption-1 t-secondary" aria-hidden="true">收藏分類</p>
-        <nav class="sidebar-nav" aria-label="外設分類">
-          <button type="button" class="sidebar-item" data-group="all" aria-current="page" aria-pressed="true">
-            <span class="sidebar-item-main">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
-                <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
-                <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
-                <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
-              </svg>
-              <span>全部</span>
-            </span>
-            <span class="category-count mono" aria-hidden="true">0</span>
-          </button>
+        <div class="nav-trailing">
+          <div class="nav-desktop-tools" role="group" aria-label="整理、備份與帳號操作">
+            <button type="button" id="organize" class="nav-tool-btn">整理同款</button>
+            <button type="button" id="export" class="nav-tool-btn">匯出</button>
+            <button type="button" id="import" class="nav-tool-btn">匯入</button>
+            <button type="button" id="logout" class="nav-tool-btn">登出</button>
+          </div>
 
-          <button type="button" class="sidebar-item" data-group="keyboard" aria-pressed="false">
-            <span class="sidebar-item-main">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="2.5" y="5.5" width="19" height="13" rx="2.8" />
-                <path d="M6.5 10h.5M10.2 10h.5M13.8 10h.5M17.5 10h.5M7.5 14.5h9" />
-              </svg>
-              <span>鍵盤</span>
-            </span>
-            <span class="category-count mono" aria-hidden="true">0</span>
-          </button>
+          <span id="owner-badge" class="visually-hidden">Private</span>
 
-          <button type="button" class="sidebar-item" data-group="keycap" aria-pressed="false">
-            <span class="sidebar-item-main">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4.5 18.5 6.2 6.8A2 2 0 0 1 8.2 5h7.6a2 2 0 0 1 2 1.8l1.7 11.7a1.5 1.5 0 0 1-1.5 1.7H6a1.5 1.5 0 0 1-1.5-1.7Z" />
-                <path d="M9 10h6" />
+          <details id="more-menu" class="more-menu">
+            <summary class="nav-icon-btn" aria-label="更多操作">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="5.5" cy="12" r="1.25" />
+                <circle cx="12" cy="12" r="1.25" />
+                <circle cx="18.5" cy="12" r="1.25" />
               </svg>
-              <span>鍵帽</span>
-            </span>
-            <span class="category-count mono" aria-hidden="true">0</span>
-          </button>
+            </summary>
+            <div class="more-popover" role="menu" aria-label="整理、備份與帳號選單">
+              <button type="button" class="popover-item" data-menu-action="organize" role="menuitem">整理同款鍵盤</button>
+              <button type="button" class="popover-item" data-menu-action="export" role="menuitem">匯出 JSON 備份</button>
+              <button type="button" class="popover-item" data-menu-action="import" role="menuitem">匯入 JSON 備份</button>
+              <button type="button" class="popover-item popover-item--danger" data-menu-action="logout" role="menuitem">安全登出</button>
+            </div>
+          </details>
 
-          <button type="button" class="sidebar-item" data-group="switch" aria-pressed="false">
-            <span class="sidebar-item-main">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 4v5M9.5 6.5h5" />
-                <rect x="4.5" y="9" width="15" height="8" rx="2" />
-                <path d="M8.5 17v3M15.5 17v3" />
-              </svg>
-              <span>軸體</span>
-            </span>
-            <span class="category-count mono" aria-hidden="true">0</span>
-          </button>
+          <button type="button" id="add" class="btn btn--blue nav-cta">＋ 新增外設</button>
+        </div>
+      </div>
 
-          <button type="button" class="sidebar-item" data-group="mouse" aria-pressed="false">
-            <span class="sidebar-item-main">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="6" y="3" width="12" height="18" rx="6" />
-                <path d="M12 7.5v3" />
-              </svg>
-              <span>滑鼠</span>
-            </span>
-            <span class="category-count mono" aria-hidden="true">0</span>
-          </button>
+      <!-- 行動與平板尺寸橫向滑動分類膠囊列 -->
+      <nav class="mobile-cat-strip" aria-label="外設分類快速切換">
+        <button type="button" class="cat-chip" data-group="all" aria-current="page" aria-pressed="true">
+          <span>全部</span>
+          <span class="category-count mono" aria-hidden="true">0</span>
+        </button>
+        <button type="button" class="cat-chip" data-group="keyboard" aria-pressed="false">
+          <span>鍵盤</span>
+          <span class="category-count mono" aria-hidden="true">0</span>
+        </button>
+        <button type="button" class="cat-chip" data-group="keycap" aria-pressed="false">
+          <span>鍵帽</span>
+          <span class="category-count mono" aria-hidden="true">0</span>
+        </button>
+        <button type="button" class="cat-chip" data-group="switch" aria-pressed="false">
+          <span>軸體</span>
+          <span class="category-count mono" aria-hidden="true">0</span>
+        </button>
+        <button type="button" class="cat-chip" data-group="mouse" aria-pressed="false">
+          <span>滑鼠</span>
+          <span class="category-count mono" aria-hidden="true">0</span>
+        </button>
+        <button type="button" class="cat-chip" data-group="mousepad" aria-pressed="false">
+          <span>滑鼠墊</span>
+          <span class="category-count mono" aria-hidden="true">0</span>
+        </button>
+        <button type="button" class="cat-chip" data-group="other" aria-pressed="false" hidden>
+          <span>其他</span>
+          <span class="category-count mono" aria-hidden="true">0</span>
+        </button>
+      </nav>
+    </header>
 
-          <button type="button" class="sidebar-item" data-group="mousepad" aria-pressed="false">
-            <span class="sidebar-item-main">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="2.5" y="5.5" width="19" height="13" rx="2.5" />
-                <path d="M15.5 15h2.5" />
-              </svg>
-              <span>滑鼠墊</span>
-            </span>
-            <span class="category-count mono" aria-hidden="true">0</span>
-          </button>
+    <main class="store-main">
+      <!-- Pixel 風格柔和漸層大圓角展間 Hero 區（參考 Pixel 11 冰霜紫淡彩區塊） -->
+      <section class="store-hero" aria-label="收藏總覽">
+        <div class="hero-content">
+          <div class="hero-copy">
+            <span class="pill-tag pill-tag--sky hero-eyebrow">藏鍵 · PERIPHERAL STUDIO</span>
+            <h1 id="collection-title" class="hero-title">探索全系列外設</h1>
+            <p id="hero-subtitle" class="hero-subtitle">
+              點選任意鍵盤或藏品即可展開 Pixel 風格規格介紹、配色切換與 B 站內膽配置。
+            </p>
 
-          <button type="button" class="sidebar-item" data-group="other" aria-pressed="false" hidden>
-            <span class="sidebar-item-main">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="6.5" cy="12" r="1.5" />
-                <circle cx="12" cy="12" r="1.5" />
-                <circle cx="17.5" cy="12" r="1.5" />
-              </svg>
-              <span>其他</span>
-            </span>
-            <span class="category-count mono" aria-hidden="true">0</span>
-          </button>
-        </nav>
-      </aside>
+            <!-- 次分類膠囊切換（鍵盤／借用鍵盤、鍵帽／個性） -->
+            <div id="keyboard-nav" class="sub-pills" role="group" aria-label="鍵盤分類" hidden>
+              <button type="button" class="pill-switch" data-keyboard="regular" aria-pressed="true">
+                <span>自有鍵盤</span>
+                <span class="category-count mono" aria-hidden="true">0</span>
+              </button>
+              <button type="button" class="pill-switch" data-keyboard="borrowed" aria-pressed="false">
+                <span>借用鍵盤</span>
+                <span class="category-count mono" aria-hidden="true">0</span>
+              </button>
+            </div>
 
-      <!-- 主內容欄（置頂 Liquid Glass Toolbar + 實色內容層 Screen） -->
-      <div class="main-column">
-        <header class="toolbar glass">
-          <div class="toolbar-leading">
-            <button
-              type="button"
-              id="toggle-sidebar"
-              class="btn btn--plain toolbar-icon-btn desktop-only"
-              aria-label="隱藏或顯示側邊欄"
-              aria-expanded="true"
-              title="隱藏或顯示側邊欄"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="16" rx="3" />
-                <path d="M9 4v16" />
-              </svg>
-            </button>
-
-            <div class="brand mobile-only">
-              <span class="brand-emblem brand-emblem--sm" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2.5" y="3.5" width="19" height="17" rx="4.5" />
-                  <rect x="6.2" y="6.2" width="11.6" height="9.6" rx="2.4" />
-                  <path d="M9.5 11h5" />
-                </svg>
-              </span>
-              <span class="brand-name t-headline">藏鍵</span>
+            <div id="keycap-nav" class="sub-pills" role="group" aria-label="鍵帽分類" hidden>
+              <button type="button" class="pill-switch" data-keycap="regular" aria-pressed="true">
+                <span>常規鍵帽</span>
+                <span class="category-count mono" aria-hidden="true">0</span>
+              </button>
+              <button type="button" class="pill-switch" data-keycap="artisan" aria-pressed="false">
+                <span>個性鍵帽</span>
+                <span class="category-count mono" aria-hidden="true">0</span>
+              </button>
             </div>
           </div>
 
-          <span class="spacer"></span>
-
-          <div class="toolbar-trailing">
-            <div class="toolbar-desktop-actions desktop-only" role="group" aria-label="整理、備份與帳號操作">
-              <button type="button" id="organize" class="btn btn--plain toolbar-text-btn">整理同款</button>
-              <button type="button" id="export" class="btn btn--plain toolbar-text-btn">匯出備份</button>
-              <button type="button" id="import" class="btn btn--plain toolbar-text-btn">匯入 JSON</button>
-              <button type="button" id="logout" class="btn btn--plain toolbar-text-btn">登出</button>
-            </div>
-
-            <details id="more-menu" class="more-menu mobile-only">
-              <summary class="btn btn--tinted toolbar-icon-btn" aria-label="更多操作">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="5.5" cy="12" r="1.2" />
-                  <circle cx="12" cy="12" r="1.2" />
-                  <circle cx="18.5" cy="12" r="1.2" />
-                </svg>
-              </summary>
-              <div class="more-popover glass" role="menu" aria-label="整理、備份與帳號選單">
-                <button type="button" class="popover-item" data-menu-action="organize" role="menuitem">整理同款鍵盤</button>
-                <button type="button" class="popover-item" data-menu-action="export" role="menuitem">匯出備份</button>
-                <button type="button" class="popover-item" data-menu-action="import" role="menuitem">匯入 JSON</button>
-                <button type="button" class="popover-item popover-item--danger" data-menu-action="logout" role="menuitem">登出</button>
-              </div>
-            </details>
-
-            <button type="button" id="add" class="btn btn--prominent toolbar-cta">＋ 新增外設</button>
-          </div>
-        </header>
-
-        <main class="screen">
-          <div class="title-row">
-            <h1 id="collection-title" class="t-large-title">全部外設</h1>
-            <span id="record-count" class="count-pill t-footnote t-secondary mono">0 / 0 筆</span>
-          </div>
-
-          <!-- Apple Segmented Control：次分類（鍵盤／借用鍵盤、鍵帽／個性） -->
-          <div id="keyboard-nav" class="segmented sub-segmented" role="group" aria-label="鍵盤分類" hidden>
-            <button type="button" data-keyboard="regular" aria-pressed="true">
-              <span>鍵盤</span>
-              <span class="category-count mono" aria-hidden="true">0</span>
-            </button>
-            <button type="button" data-keyboard="borrowed" aria-pressed="false">
-              <span>借用鍵盤</span>
-              <span class="category-count mono" aria-hidden="true">0</span>
-            </button>
-          </div>
-
-          <div id="keycap-nav" class="segmented sub-segmented" role="group" aria-label="鍵帽分類" hidden>
-            <button type="button" data-keycap="regular" aria-pressed="true">
-              <span>鍵帽</span>
-              <span class="category-count mono" aria-hidden="true">0</span>
-            </button>
-            <button type="button" data-keycap="artisan" aria-pressed="false">
-              <span>個性</span>
-              <span class="category-count mono" aria-hidden="true">0</span>
-            </button>
-          </div>
-
-          <!-- Apple 搜尋列與篩選控制 -->
-          <div class="filters" role="search" aria-label="搜尋與篩選外設">
-            <label class="search">
-              <span class="visually-hidden">搜尋外設</span>
-              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="10.5" cy="10.5" r="6.5" />
-                <path d="m15.5 15.5 4.5 4.5" />
-              </svg>
-              <input
-                id="search"
-                class="field search-field"
-                maxlength="120"
-                placeholder="搜尋名稱、顏色、內膽配置或備註"
-                type="search"
-                autocomplete="off"
-              />
-            </label>
-            <label class="filter-select">
-              <span class="visually-hidden">篩選狀態</span>
-              <select id="status-filter" class="field select-field">
-                <option value="">所有狀態</option>
-                <option value="owned">已入手</option>
-                <option value="preorder">預購／待到貨</option>
-                <option value="shipped">已出貨</option>
-                <option value="lent">借出</option>
-                <option value="unknown">待確認</option>
-                <option value="cancelled">已取消</option>
-                <option value="sold">已售出</option>
-              </select>
-            </label>
-            <label class="filter-select">
-              <span class="visually-hidden">排序方式</span>
-              <select id="sort" class="field select-field">
-                <option value="updated">最近修改</option>
-                <option value="eta">預計出貨日</option>
-                <option value="name">名稱排序</option>
-              </select>
-            </label>
-          </div>
-
-          <!-- Apple 群組摘要卡片（3 格精簡指標，純實色內容層） -->
-          <section class="metrics card" aria-label="收藏概覽">
-            <div class="metric-cell">
-              <span class="metric-label t-caption-1 t-secondary">
+          <!-- 3 格純白圓角摘要指標卡（Google Store Bento 風格） -->
+          <section class="metrics" aria-label="收藏概覽指標">
+            <div class="metric-tile">
+              <span class="metric-label">
                 <span class="status-dot dot-ok" aria-hidden="true"></span>
                 <span>現有收藏</span>
               </span>
-              <strong id="owned-count" class="metric-value t-title-2 mono">0</strong>
+              <strong id="owned-count" class="metric-value mono">0</strong>
             </div>
-            <div class="metric-cell">
-              <span class="metric-label t-caption-1 t-secondary">
+            <div class="metric-tile">
+              <span class="metric-label">
                 <span class="status-dot dot-warn" aria-hidden="true"></span>
                 <span>等待出貨</span>
               </span>
-              <strong id="pending-count" class="metric-value t-title-2 mono">0</strong>
+              <strong id="pending-count" class="metric-value mono">0</strong>
             </div>
-            <div id="late-metric" class="metric-cell">
-              <span class="metric-label t-caption-1 t-secondary">
+            <div id="late-metric" class="metric-tile">
+              <span class="metric-label">
                 <span class="status-dot dot-danger" aria-hidden="true"></span>
                 <span>超過最新預計日</span>
               </span>
-              <strong id="late-count" class="metric-value t-title-2 mono">0</strong>
+              <strong id="late-count" class="metric-value mono">0</strong>
             </div>
           </section>
+        </div>
+      </section>
 
-          <!-- 外設清單（純實色卡片網格） -->
-          <section class="collection" aria-label="外設收藏清單">
-            <div id="records" class="cards" aria-live="polite"></div>
-          </section>
+      <!-- 搜尋與篩選控制列 -->
+      <section class="store-controls" aria-label="搜尋與篩選控制">
+        <div class="controls-heading">
+          <h2 id="lineup-heading" class="section-heading">探索全系列藏品</h2>
+          <span id="record-count" class="count-pill mono">0 / 0 筆</span>
+        </div>
 
-          <footer class="site-footer t-caption-1 t-secondary">
-            <span>藏鍵 Peripheral Ledger · 私人限定</span>
-            <span>台北時區計算 · 原幣別記錄 · Cloud Firestore 單一擁有者鎖定 · 零追蹤與第三方字型</span>
-          </footer>
-        </main>
-      </div>
-    </div>
+        <div class="filters" role="search" aria-label="搜尋與篩選外設">
+          <label class="search">
+            <span class="visually-hidden">搜尋外設</span>
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m15.5 15.5 4.5 4.5" />
+            </svg>
+            <input
+              id="search"
+              class="pill-field search-field"
+              maxlength="120"
+              placeholder="搜尋型號、配色、軸體、鍵帽或備註"
+              type="search"
+              autocomplete="off"
+            />
+          </label>
+          <label class="filter-select">
+            <span class="visually-hidden">篩選狀態</span>
+            <select id="status-filter" class="pill-field select-field">
+              <option value="">所有狀態</option>
+              <option value="owned">已入手</option>
+              <option value="preorder">預購／待到貨</option>
+              <option value="shipped">已出貨</option>
+              <option value="lent">借出</option>
+              <option value="unknown">待確認</option>
+              <option value="cancelled">已取消</option>
+              <option value="sold">已售出</option>
+            </select>
+          </label>
+          <label class="filter-select">
+            <span class="visually-hidden">排序方式</span>
+            <select id="sort" class="pill-field select-field">
+              <option value="updated">最近修改</option>
+              <option value="eta">預計出貨日</option>
+              <option value="name">名稱排序</option>
+            </select>
+          </label>
+        </div>
+      </section>
 
-    <!-- 窄螢幕（< 900px）底部懸浮 Liquid Glass Tab Bar（純導覽） -->
-    <nav class="tabbar glass" aria-label="外設分類分頁列">
-      <button type="button" class="tab" data-group="all" aria-current="page" aria-pressed="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
-          <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
-          <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
-          <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
-        </svg>
-        <span>全部</span>
-      </button>
-      <button type="button" class="tab" data-group="keyboard" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="2.5" y="5.5" width="19" height="13" rx="2.8" />
-          <path d="M6.5 10h.5M10.2 10h.5M13.8 10h.5M17.5 10h.5M7.5 14.5h9" />
-        </svg>
-        <span>鍵盤</span>
-      </button>
-      <button type="button" class="tab" data-group="keycap" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4.5 18.5 6.2 6.8A2 2 0 0 1 8.2 5h7.6a2 2 0 0 1 2 1.8l1.7 11.7a1.5 1.5 0 0 1-1.5 1.7H6a1.5 1.5 0 0 1-1.5-1.7Z" />
-          <path d="M9 10h6" />
-        </svg>
-        <span>鍵帽</span>
-      </button>
-      <button type="button" class="tab" data-group="switch" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 4v5M9.5 6.5h5" />
-          <rect x="4.5" y="9" width="15" height="8" rx="2" />
-          <path d="M8.5 17v3M15.5 17v3" />
-        </svg>
-        <span>軸體</span>
-      </button>
-      <button type="button" class="tab" data-group="mouse" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="6" y="3" width="12" height="18" rx="6" />
-          <path d="M12 7.5v3" />
-        </svg>
-        <span>滑鼠</span>
-      </button>
-      <button type="button" class="tab" data-group="mousepad" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="2.5" y="5.5" width="19" height="13" rx="2.5" />
-          <path d="M15.5 15h2.5" />
-        </svg>
-        <span>鼠墊</span>
-      </button>
-      <button type="button" class="tab" data-group="other" aria-pressed="false" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="6.5" cy="12" r="1.5" />
-          <circle cx="12" cy="12" r="1.5" />
-          <circle cx="17.5" cy="12" r="1.5" />
-        </svg>
-        <span>其他</span>
-      </button>
-    </nav>
+      <!-- Google Store 產品陳列網格（參考「哪款 Google Pixel 最適合你？」卡片矩陣） -->
+      <section class="collection" aria-label="外設收藏清單">
+        <div id="records" class="cards" aria-live="polite"></div>
+      </section>
+
+      <footer class="site-footer">
+        <div class="footer-brand">
+          <span class="footer-title">藏鍵 Peripheral Store</span>
+          <span class="footer-dot" aria-hidden="true">·</span>
+          <span>私人限定外設展間</span>
+        </div>
+        <p class="footer-meta">
+          台北時區計算 · 原幣別記錄 · Cloud Firestore 單一擁有者鎖定 · 零追蹤 Cookie 與外部字型
+        </p>
+      </footer>
+    </main>
   </div>
 
   <!-- ====================================================================== -->
-  <!-- Apple Sheet 編輯工作表（Leading 取消 / 中央標題 / Trailing 儲存變更）   -->
+  <!-- Pixel 11 風格產品介紹視窗（懸浮磨砂膠囊列 + 配色切換 + 內膽亮點 + 技術規格） -->
+  <!-- ====================================================================== -->
+  <dialog id="showcase" class="showcase-dialog" aria-labelledby="showcase-bar-title">
+    <div class="showcase-frame">
+      <!-- 參考 Pixel 11 官網截圖：頂部懸浮磨砂膠囊產品列 -->
+      <header class="showcase-pill-bar">
+        <div class="showcase-bar-left">
+          <button type="button" id="showcase-close" class="btn btn--outlined btn--sm">返回列表</button>
+          <span id="showcase-bar-title" class="showcase-bar-title">產品介紹</span>
+        </div>
+        <div class="showcase-bar-right">
+          <div class="showcase-bar-meta">
+            <span id="showcase-bar-price" class="showcase-bar-price mono"></span>
+            <span id="showcase-bar-sub" class="showcase-bar-sub"></span>
+          </div>
+          <button type="button" id="showcase-edit" class="btn btn--obsidian btn--sm">編輯此把</button>
+        </div>
+      </header>
+
+      <div id="showcase-body" class="showcase-body"></div>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================== -->
+  <!-- 編輯外設工作表（Material 3 Expressive 圓角對話框）                       -->
   <!-- ====================================================================== -->
   <dialog id="editor" class="sheet-dialog" aria-labelledby="editor-title">
     <form id="record-form" class="editor-form" novalidate>
-      <div class="sheet-grabber mobile-only" aria-hidden="true"></div>
-
       <div class="dialog-head">
-        <button type="button" id="close" class="btn btn--plain sheet-nav-btn">取消</button>
-        <h2 id="editor-title" class="t-headline sheet-title">新增外設</h2>
-        <button type="submit" id="save" class="btn btn--prominent sheet-save-btn">儲存變更</button>
+        <button type="button" id="close" class="btn btn--outlined btn--sm">取消</button>
+        <h2 id="editor-title" class="sheet-title">新增外設</h2>
+        <button type="submit" id="save" class="btn btn--obsidian btn--sm">儲存變更</button>
       </div>
 
       <div class="dialog-body">
         <!-- 同款鍵盤配色快速切換與一鍵新增同款配色 -->
         <section id="editor-colorways" class="editor-colorways" hidden aria-label="同款鍵盤配色切換">
           <div class="editor-colorways-head">
-            <span class="t-footnote t-secondary">
+            <span class="section-caption">
               同款配色（共 <strong id="editor-colorway-count" class="mono">1</strong> 把，各自獨立計算內膽與資訊）
             </span>
           </div>
@@ -458,7 +388,7 @@
         <p class="list-section-header">基本資訊</p>
         <div class="sheet-group form-grid">
           <label class="wide field-group">
-            <span class="t-footnote t-secondary">套件／外設名稱（同款不同色請填相同型號名）</span>
+            <span class="field-label">套件／外設名稱（同款不同色請填相同型號名）</span>
             <input
               name="name"
               class="field"
@@ -471,7 +401,7 @@
           </label>
 
           <label class="field-group">
-            <span class="t-footnote t-secondary">類別</span>
+            <span class="field-label">類別</span>
             <input name="category" class="field" maxlength="50" list="categories" placeholder="鍵盤套件" />
             <datalist id="categories">
               <option value="鍵盤套件"></option>
@@ -487,47 +417,49 @@
           </label>
 
           <label class="field-group">
-            <span class="t-footnote t-secondary">顏色／外觀版本</span>
+            <span class="field-label">顏色／外觀版本</span>
             <input name="color" class="field" maxlength="100" placeholder="例如：重陽銀／陽極黑銅底" />
           </label>
 
-          <label id="status-field" class="field-group">
-            <span class="t-footnote t-secondary">狀態</span>
-            <select name="status" class="field select-field">
-              <option value="owned">已入手</option>
-              <option value="preorder">預購／待到貨</option>
-              <option value="shipped">已出貨</option>
-              <option value="lent">借出</option>
-              <option value="unknown">待確認</option>
-              <option value="cancelled">已取消</option>
-              <option value="sold">已售出</option>
-            </select>
-          </label>
+          <div class="wide form-row-3">
+            <label id="status-field" class="field-group">
+              <span class="field-label">狀態</span>
+              <select name="status" class="field select-field">
+                <option value="owned">已入手</option>
+                <option value="preorder">預購／待到貨</option>
+                <option value="shipped">已出貨</option>
+                <option value="lent">借出</option>
+                <option value="unknown">待確認</option>
+                <option value="cancelled">已取消</option>
+                <option value="sold">已售出</option>
+              </select>
+            </label>
 
-          <label id="price-field" class="field-group">
-            <span id="price-label" class="t-footnote t-secondary">商品總價</span>
-            <input name="price" class="field" type="number" min="0" max="10000000000" step="0.01" placeholder="未知可留空" />
-          </label>
+            <label id="price-field" class="field-group">
+              <span id="price-label" class="field-label">商品總價</span>
+              <input name="price" class="field" type="number" min="0" max="10000000000" step="0.01" placeholder="未知可留空" />
+            </label>
 
-          <label id="currency-field" class="field-group">
-            <span class="t-footnote t-secondary">幣別</span>
-            <select name="currency" class="field select-field">
-              <option value="UNK">未確認</option>
-              <option value="TWD">TWD</option>
-              <option value="CNY">CNY</option>
-              <option value="USD">USD</option>
-              <option value="JPY">JPY</option>
-              <option value="HKD">HKD</option>
-            </select>
-          </label>
+            <label id="currency-field" class="field-group">
+              <span class="field-label">幣別</span>
+              <select name="currency" class="field select-field">
+                <option value="UNK">未確認</option>
+                <option value="TWD">TWD</option>
+                <option value="CNY">CNY</option>
+                <option value="USD">USD</option>
+                <option value="JPY">JPY</option>
+                <option value="HKD">HKD</option>
+              </select>
+            </label>
+          </div>
 
           <label id="quantity-main-field" class="field-group" hidden>
-            <span class="t-footnote t-secondary">數量</span>
+            <span class="field-label">數量</span>
             <input id="quantity-main" class="field" type="number" min="0" max="1000000" step="1" placeholder="例如：90" />
           </label>
 
           <label id="inventory-main-field" class="field-group" hidden>
-            <span class="t-footnote t-secondary">使用／借用狀況</span>
+            <span class="field-label">使用／借用狀況</span>
             <input id="inventory-main" class="field" maxlength="200" placeholder="例如：使用中、在庫、借給某人" />
           </label>
         </div>
@@ -537,9 +469,9 @@
           <div class="builds-section-head">
             <div>
               <p class="list-section-header list-section-header--inline">內膽配置框架</p>
-              <p class="t-caption-1 t-secondary">每組內膽可填獨立配置與 B 站影片，並即時產生 B 站資訊欄文字。</p>
+              <p class="field-hint">每組內膽可填獨立配置與 B 站影片，並即時產生 B 站資訊欄文字。</p>
             </div>
-            <button type="button" id="add-build" class="btn btn--tinted btn--compact">＋ 新增內膽</button>
+            <button type="button" id="add-build" class="btn btn--tonal btn--sm">＋ 新增內膽</button>
           </div>
           <div id="builds-list" class="builds-list"></div>
         </section>
@@ -548,7 +480,7 @@
         <p class="list-section-header">連結與備註</p>
         <div class="sheet-group form-grid">
           <label class="wide field-group" id="plain-config-field" hidden>
-            <span class="t-footnote t-secondary">配置／規格說明</span>
+            <span class="field-label">配置／規格說明</span>
             <textarea
               name="configuration"
               class="field field-textarea"
@@ -559,7 +491,7 @@
           </label>
 
           <label class="wide field-group" id="image-field" hidden>
-            <span class="t-footnote t-secondary">圖片／相簿（Google 硬碟連結）</span>
+            <span class="field-label">圖片／相簿（Google 硬碟連結）</span>
             <input
               name="image_url"
               class="field"
@@ -567,11 +499,11 @@
               maxlength="1500"
               placeholder="貼上 Google 硬碟圖片或資料夾分享連結"
             />
-            <small class="t-caption-1 t-secondary">只顯示連結，點擊後另開分頁；不載入圖片，不更改硬碟權限。</small>
+            <small class="field-hint">只顯示連結，點擊後另開分頁；不載入圖片，不更改硬碟權限。</small>
           </label>
 
           <label class="wide field-group" id="single-video-field" hidden>
-            <span class="t-footnote t-secondary">B 站開箱影片</span>
+            <span class="field-label">B 站開箱影片</span>
             <input
               name="video_url"
               class="field"
@@ -582,7 +514,7 @@
           </label>
 
           <label class="wide field-group" id="notes-main-field">
-            <span class="t-footnote t-secondary">備註</span>
+            <span class="field-label">備註</span>
             <textarea
               name="notes"
               class="field field-textarea"
@@ -593,54 +525,54 @@
           </label>
         </div>
 
-        <!-- 低頻欄位折疊區（漸進揭露） -->
+        <!-- 低頻欄位折疊區 -->
         <details id="more-fields" class="more-fields">
-          <summary id="more-fields-summary" class="t-subhead">更多選填欄位（購買日／已付款／預購出貨排程／其他連結）</summary>
+          <summary id="more-fields-summary">更多選填欄位（購買日／已付款／預購出貨排程／其他連結）</summary>
           <div class="form-grid more-fields-grid">
             <label id="inventory-extra-field" class="field-group">
-              <span class="t-footnote t-secondary">使用／借用狀況</span>
+              <span class="field-label">使用／借用狀況</span>
               <input name="inventory_status" class="field" maxlength="200" placeholder="例如：使用中、借給某人" />
             </label>
 
             <label id="quantity-extra-field" class="field-group">
-              <span class="t-footnote t-secondary">數量</span>
+              <span class="field-label">數量</span>
               <input name="quantity" class="field" type="number" min="0" max="1000000" step="1" placeholder="未知可留空" />
             </label>
 
             <label id="purchase-date-field" class="field-group">
-              <span class="t-footnote t-secondary">購買／下單日</span>
+              <span class="field-label">購買／下單日</span>
               <input name="purchase_date" class="field" type="date" />
             </label>
 
             <label id="paid-field" class="field-group">
-              <span class="t-footnote t-secondary">已付款</span>
+              <span class="field-label">已付款</span>
               <input name="paid" class="field" type="number" min="0" max="10000000000" step="0.01" placeholder="訂金或實付款（不可大於總價）" />
             </label>
 
             <label id="original-eta-field" class="field-group">
-              <span class="t-footnote t-secondary">原始預計出貨日</span>
+              <span class="field-label">原始預計出貨日</span>
               <input name="original_eta" class="field" type="date" />
-              <small class="t-caption-1 t-secondary">作為延期基準；更正會保留歷程</small>
+              <small class="field-hint">作為延期基準；更正會保留歷程</small>
             </label>
 
             <label id="current-eta-field" class="field-group">
-              <span class="t-footnote t-secondary">最新預計出貨日</span>
+              <span class="field-label">最新預計出貨日</span>
               <input name="current_eta" class="field" type="date" />
-              <small class="t-caption-1 t-secondary">修改後會自動記錄歷程</small>
+              <small class="field-hint">修改後會自動記錄歷程</small>
             </label>
 
             <label id="shipped-date-field" class="field-group">
-              <span class="t-footnote t-secondary">實際出貨日</span>
+              <span class="field-label">實際出貨日</span>
               <input name="shipped_date" class="field" type="date" />
             </label>
 
             <label id="received-date-field" class="field-group">
-              <span class="t-footnote t-secondary">實際到貨日</span>
+              <span class="field-label">實際到貨日</span>
               <input name="received_date" class="field" type="date" />
             </label>
 
             <label class="wide field-group" id="reference-url-field">
-              <span class="t-footnote t-secondary">文章／其他參考連結</span>
+              <span class="field-label">文章／其他參考連結</span>
               <input name="reference_url" class="field" type="url" maxlength="1500" placeholder="https://…" />
             </label>
           </div>
@@ -649,36 +581,33 @@
         <div id="history" class="history"></div>
         <p id="form-error" class="form-error" role="alert" hidden></p>
 
-        <!-- 編輯態延伸操作與破壞性刪除（與頂部儲存鍵分離防誤觸） -->
         <div class="sheet-footer-actions">
-          <button type="button" id="clone-colorway" class="btn btn--tinted btn--compact" hidden>＋ 新增同款異色</button>
-          <button type="button" id="delete" class="btn btn--destructive-tinted btn--compact">刪除紀錄</button>
+          <button type="button" id="clone-colorway" class="btn btn--tonal btn--sm" hidden>＋ 新增同款異色</button>
+          <button type="button" id="delete" class="btn btn--danger btn--sm">刪除紀錄</button>
         </div>
       </div>
     </form>
   </dialog>
 
   <!-- ====================================================================== -->
-  <!-- Apple Sheet：整理同款不同配色鍵盤（不影響鍵盤總數，內膽各自獨立保留）   -->
+  <!-- 整理同款鍵盤工作表（不影響鍵盤總數，內膽各自獨立保留）                   -->
   <!-- ====================================================================== -->
   <dialog id="organizer" class="sheet-dialog" aria-labelledby="organizer-title">
     <div class="editor-form">
-      <div class="sheet-grabber mobile-only" aria-hidden="true"></div>
-
       <div class="dialog-head">
-        <button type="button" id="organizer-close" class="btn btn--plain sheet-nav-btn">取消</button>
-        <h2 id="organizer-title" class="t-headline sheet-title">整理同款鍵盤</h2>
-        <button type="button" id="organizer-apply" class="btn btn--prominent sheet-save-btn">套用整理</button>
+        <button type="button" id="organizer-close" class="btn btn--outlined btn--sm">取消</button>
+        <h2 id="organizer-title" class="sheet-title">整理同款鍵盤</h2>
+        <button type="button" id="organizer-apply" class="btn btn--obsidian btn--sm">套用整理</button>
       </div>
 
       <div class="dialog-body">
         <div class="organizer-banner">
-          <p class="t-footnote">
+          <p>
             本工具會將同款不同配色的鍵盤統一「<strong>型號名稱</strong>」並把色彩／工藝移至「<strong>顏色／外觀版本</strong>」。每把鍵盤仍各自保留為獨立紀錄，<strong>不影響鍵盤總數</strong>，各自內膽與花費完全分開計算。
           </p>
           <label class="backup-check">
             <input type="checkbox" id="organizer-auto-backup" checked />
-            <span class="t-footnote">套用前自動下載 JSON 備份檔（建議保留）</span>
+            <span>套用前自動下載 JSON 備份檔（建議保留）</span>
           </label>
         </div>
 
@@ -689,20 +618,20 @@
         <div class="sheet-group organizer-manual">
           <div class="organizer-manual-controls">
             <label class="field-group">
-              <span class="t-footnote t-secondary">鍵盤分區</span>
+              <span class="field-label">鍵盤分區</span>
               <select id="manual-section" class="field select-field">
                 <option value="regular">自有鍵盤</option>
                 <option value="borrowed">借用鍵盤</option>
               </select>
             </label>
             <label class="field-group">
-              <span class="t-footnote t-secondary">統一後的型號名稱</span>
+              <span class="field-label">統一後的型號名稱</span>
               <input id="manual-model-name" class="field" maxlength="150" placeholder="例如：豪皮管 / F1-88" />
             </label>
           </div>
           <div id="manual-candidates" class="manual-candidates"></div>
           <div class="organizer-manual-actions">
-            <button type="button" id="manual-add-group" class="btn btn--tinted btn--compact">＋ 加入上方待合併清單</button>
+            <button type="button" id="manual-add-group" class="btn btn--tonal btn--sm">＋ 加入上方待合併清單</button>
           </div>
         </div>
 
@@ -712,7 +641,7 @@
   </dialog>
 
   <input type="file" id="import-file" accept=".json,application/json" hidden />
-  <div id="toast" class="toast glass" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script type="module" src="./app.js"></script>
 </body>

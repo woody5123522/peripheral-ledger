@@ -942,3 +942,33 @@ export function detectKeyboardMergeSuggestions(allRecords = []) {
   return suggestions;
 }
 
+// ============================================================================
+// Google Store 硬體塗裝色票映射（純類別鍵值，零 inline style，符合嚴格 CSP）
+// ============================================================================
+const FINISH_MATCHERS = Object.freeze([
+  { key: "obsidian", re: /(?:黑|曜石|墨|炭|碳纖|碳纤|深灰|暗灰|槍灰|枪灰|太空灰|black|obsidian|charcoal|graphite|smoke)/i },
+  { key: "frost", re: /(?:紫|薰衣草|丁香|芋|冰霜|purple|violet|lavender|lilac|frost)/i },
+  { key: "coral", re: /(?:紅|红|酒紅|酒红|珊瑚|橘|橙|粉|木槿|桃|玫瑰|red|coral|hibiscus|pink|rose|burgundy|wine|orange)/i },
+  { key: "sage", re: /(?:綠|绿|開心果|开心果|軍綠|军绿|墨綠|墨绿|橄欖|橄榄|松|green|sage|pistachio|olive|forest)/i },
+  { key: "teal", re: /(?:蒂芙尼|青|湖水|孔雀|藍綠|蓝绿|teal|cyan|mint|aqua|tiffany)/i },
+  { key: "navy", re: /(?:藍|蓝|海軍|海军|鈷|钴|天藍|天蓝|湛藍|湛蓝|blue|navy|cobalt|slate|indigo)/i },
+  { key: "champagne", re: /(?:金|銅|铜|香檳|香槟|黃|黄|琥珀|沙|卡其|棕|咖啡|摩卡|gold|brass|copper|bronze|champagne|sand|mocha|coffee|yellow|beige)/i },
+  { key: "porcelain", re: /(?:白|米|奶|亞麻|亚麻|象牙|陶瓷|奶油|white|cream|ivory|porcelain|linen|e-?white)/i },
+  { key: "silver", re: /(?:銀|银|灰|鈦|钛|鋁|铝|原色|拉絲|拉丝|透明|半透|clear|pc\b|poly|silver|gr[ae]y|titanium|raw)/i },
+]);
+
+/**
+ * 依據鍵盤／外設的配色文字推斷最貼近的硬體外觀塗裝類別（對應 styles.css 的 .finish-* 色票）
+ */
+export function inferColorwayFinish(colorText = "", fallbackIndex = 0) {
+  const text = String(colorText || "").trim();
+  if (text) {
+    for (const matcher of FINISH_MATCHERS) {
+      if (matcher.re.test(text)) return matcher.key;
+    }
+  }
+  const palette = ["frost", "obsidian", "silver", "sage", "coral", "navy", "champagne", "porcelain"];
+  return palette[Math.abs(Number(fallbackIndex) || 0) % palette.length];
+}
+
+

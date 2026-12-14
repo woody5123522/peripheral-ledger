@@ -50,6 +50,7 @@ import {
   colorwayLabel,
   groupVisibleRecords,
   detectKeyboardMergeSuggestions,
+  inferColorwayFinish,
 } from "./domain.js";
 
 const FIREBASE_SDK_VERSION = "10.12.2";
@@ -72,6 +73,7 @@ let keycapSection = "regular";
 const cardBuildSelection = new Map();
 const cardColorwaySelection = new Map();
 let organizerDraftGroups = [];
+let activeShowcase = null; // { entry, activeRecord }
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -143,10 +145,13 @@ function clearPrivateState() {
   editingBuilds = [];
   editorDirty = false;
   organizerDraftGroups = [];
+  activeShowcase = null;
   cardBuildSelection.clear();
   cardColorwaySelection.clear();
   const container = $("#records");
   if (container) container.replaceChildren();
+  const showcase = $("#showcase");
+  if (showcase && showcase.open) showcase.close();
   const dialog = $("#editor");
   if (dialog && dialog.open) dialog.close();
   const organizer = $("#organizer");
@@ -350,8 +355,204 @@ async function updateRecordModelAndColorInFirestore(target, nextName, nextColor)
 }
 
 // ============================================================================
-// 3. UI 渲染邏輯（零 innerHTML，完整保留 PROJECT.md 顯示規格）
+// 3. UI 渲染邏輯（Google Store 風格產品陳列 + Pixel 介紹彈窗，零 innerHTML）
 // ============================================================================
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function svgEl(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    node.setAttribute(k, String(v));
+  }
+  return node;
+}
+
+/**
+ * 依據外設類別與塗裝色票產生 Google Store 棚拍風格幾何硬體剪影（純安全 SVG DOM，零外部圖床）
+ */
+function createHardwareVisual(record, finishKey, size = "card") {
+  const group = categoryGroup(record?.category);
+  const svg = svgEl("svg", {
+    viewBox: "0 0 280 156",
+    class: `hw-svg hw-svg--${size} finish-${finishKey}`,
+    role: "img",
+    "aria-label": `${record?.name || "外設"} 硬體外觀示意`,
+  });
+
+  if (group === "keyboard") {
+    // 客製機械鍵盤俯視棚拍幾何：陽極斜切外殼 + 標誌性頂部裝飾配重條 + 65%/75% 鍵帽陣列
+    svg.append(
+      svgEl("rect", { x: 18, y: 20, width: 244, height: 118, rx: 18, class: "hw-shadow" }),
+      svgEl("rect", { x: 18, y: 16, width: 244, height: 118, rx: 18, class: "hw-case" }),
+      svgEl("rect", { x: 24, y: 22, width: 232, height: 106, rx: 13, class: "hw-bevel" }),
+      svgEl("rect", { x: 30, y: 31, width: 220, height: 90, rx: 9, class: "hw-plate" }),
+      // 頂部精密裝飾條（呼應 Pixel 相機條／客製鍵盤銘牌）
+      svgEl("rect", { x: 112, y: 24.5, width: 56, height: 3.5, rx: 1.75, class: "hw-badge-bar" })
+    );
+
+    // Row 1: Esc (accent) + 數字列 + Backspace
+    svg.append(svgEl("rect", { x: 35, y: 36, width: 14, height: 13, rx: 3.2, class: "hw-key-accent" }));
+    for (let i = 0; i < 11; i++) {
+      svg.append(
+        svgEl("rect", {
+          x: 52 + i * 15.5,
+          y: 36,
+          width: 13,
+          height: 13,
+          rx: 3.2,
+          class: "hw-key",
+        })
+      );
+    }
+    svg.append(svgEl("rect", { x: 223, y: 36, width: 22, height: 13, rx: 3.2, class: "hw-key-mod" }));
+
+    // Row 2: Tab + QWERTY
+    svg.append(svgEl("rect", { x: 35, y: 52.5, width: 21, height: 13, rx: 3.2, class: "hw-key-mod" }));
+    for (let i = 0; i < 11; i++) {
+      svg.append(
+        svgEl("rect", {
+          x: 59 + i * 15.5,
+          y: 52.5,
+          width: 13,
+          height: 13,
+          rx: 3.2,
+          class: "hw-key",
+        })
+      );
+    }
+    svg.append(svgEl("rect", { x: 230, y: 52.5, width: 15, height: 13, rx: 3.2, class: "hw-key-mod" }));
+
+    // Row 3: Caps + ASDF + Accent Enter
+    svg.append(svgEl("rect", { x: 35, y: 69, width: 26, height: 13, rx: 3.2, class: "hw-key-mod" }));
+    for (let i = 0; i < 10; i++) {
+      svg.append(
+        svgEl("rect", {
+          x: 64 + i * 15.5,
+          y: 69,
+          width: 13,
+          height: 13,
+          rx: 3.2,
+          class: "hw-key",
+        })
+      );
+    }
+    svg.append(svgEl("rect", { x: 219, y: 69, width: 26, height: 13, rx: 3.2, class: "hw-key-accent" }));
+
+    // Row 4: Shift + ZXCV + Shift + Up
+    svg.append(svgEl("rect", { x: 35, y: 85.5, width: 34, height: 13, rx: 3.2, class: "hw-key-mod" }));
+    for (let i = 0; i < 9; i++) {
+      svg.append(
+        svgEl("rect", {
+          x: 72 + i * 15.5,
+          y: 85.5,
+          width: 13,
+          height: 13,
+          rx: 3.2,
+          class: "hw-key",
+        })
+      );
+    }
+    svg.append(
+      svgEl("rect", { x: 212, y: 85.5, width: 16, height: 13, rx: 3.2, class: "hw-key-mod" }),
+      svgEl("rect", { x: 231, y: 85.5, width: 14, height: 13, rx: 3.2, class: "hw-key-mod" })
+    );
+
+    // Row 5: Modifiers + 7u Spacebar + Arrows
+    svg.append(
+      svgEl("rect", { x: 35, y: 102, width: 18, height: 13, rx: 3.2, class: "hw-key-mod" }),
+      svgEl("rect", { x: 56, y: 102, width: 18, height: 13, rx: 3.2, class: "hw-key-mod" }),
+      svgEl("rect", { x: 78, y: 102, width: 100, height: 13, rx: 3.5, class: "hw-key" }),
+      svgEl("rect", { x: 182, y: 102, width: 16, height: 13, rx: 3.2, class: "hw-key-mod" }),
+      svgEl("rect", { x: 201, y: 102, width: 13, height: 13, rx: 3.2, class: "hw-key-mod" }),
+      svgEl("rect", { x: 216.5, y: 102, width: 13, height: 13, rx: 3.2, class: "hw-key-mod" }),
+      svgEl("rect", { x: 232, y: 102, width: 13, height: 13, rx: 3.2, class: "hw-key-mod" })
+    );
+    return svg;
+  }
+
+  if (group === "keycap") {
+    // 鍵帽三連組棚拍示意（原廠高度階梯頂面）
+    svg.append(
+      svgEl("rect", { x: 46, y: 40, width: 58, height: 76, rx: 14, class: "hw-case" }),
+      svgEl("rect", { x: 56, y: 48, width: 38, height: 48, rx: 9, class: "hw-key" }),
+      svgEl("rect", { x: 111, y: 28, width: 58, height: 96, rx: 15, class: "hw-case" }),
+      svgEl("rect", { x: 121, y: 37, width: 38, height: 64, rx: 10, class: "hw-key-accent" }),
+      svgEl("rect", { x: 176, y: 40, width: 58, height: 76, rx: 14, class: "hw-case" }),
+      svgEl("rect", { x: 186, y: 48, width: 38, height: 48, rx: 9, class: "hw-key-mod" })
+    );
+    return svg;
+  }
+
+  if (group === "switch") {
+    // 機械軸體十字軸心特寫剪影
+    svg.append(
+      svgEl("rect", { x: 86, y: 28, width: 108, height: 100, rx: 22, class: "hw-case" }),
+      svgEl("rect", { x: 100, y: 42, width: 80, height: 72, rx: 15, class: "hw-plate" }),
+      svgEl("rect", { x: 118, y: 55, width: 44, height: 44, rx: 10, class: "hw-key-accent" }),
+      svgEl("rect", { x: 136, y: 63, width: 8, height: 28, rx: 2, class: "hw-key" }),
+      svgEl("rect", { x: 126, y: 73, width: 28, height: 8, rx: 2, class: "hw-key" })
+    );
+    return svg;
+  }
+
+  if (group === "mouse") {
+    // 極簡對稱無線滑鼠俯視棚拍剪影
+    svg.append(
+      svgEl("rect", { x: 104, y: 22, width: 72, height: 116, rx: 36, class: "hw-shadow" }),
+      svgEl("rect", { x: 104, y: 18, width: 72, height: 116, rx: 36, class: "hw-case" }),
+      svgEl("path", { d: "M140 18 V62", class: "hw-seam" }),
+      svgEl("path", { d: "M104 62 Q140 67 176 62", class: "hw-seam" }),
+      svgEl("rect", { x: 135, y: 34, width: 10, height: 20, rx: 5, class: "hw-key-accent" }),
+      svgEl("circle", { cx: 140, cy: 98, r: 4, class: "hw-badge-bar" })
+    );
+    return svg;
+  }
+
+  if (group === "mousepad") {
+    // 桌墊／滑鼠墊立體包邊剪影
+    svg.append(
+      svgEl("rect", { x: 28, y: 34, width: 224, height: 96, rx: 18, class: "hw-shadow" }),
+      svgEl("rect", { x: 28, y: 30, width: 224, height: 96, rx: 18, class: "hw-case" }),
+      svgEl("rect", { x: 36, y: 38, width: 208, height: 80, rx: 12, class: "hw-bevel" }),
+      svgEl("rect", { x: 186, y: 98, width: 44, height: 10, rx: 5, class: "hw-key-accent" })
+    );
+    return svg;
+  }
+
+  // 其他外設配件
+  svg.append(
+    svgEl("rect", { x: 76, y: 32, width: 128, height: 92, rx: 24, class: "hw-case" }),
+    svgEl("circle", { cx: 114, cy: 78, r: 16, class: "hw-key-accent" }),
+    svgEl("rect", { x: 142, y: 66, width: 42, height: 10, rx: 5, class: "hw-key" }),
+    svgEl("rect", { x: 142, y: 82, width: 28, height: 8, rx: 4, class: "hw-key-mod" })
+  );
+  return svg;
+}
+
+const HERO_TITLES = Object.freeze({
+  all: "探索全系列外設",
+  keyboard: "客製化鍵盤系列",
+  keyboard_borrowed: "借用鍵盤展間",
+  keycap: "鍵帽收藏系列",
+  keycap_artisan: "個性鍵帽展品",
+  switch: "機械軸體庫存",
+  mouse: "無線滑鼠系列",
+  mousepad: "滑鼠墊收藏",
+  other: "其他外設配件",
+});
+
+const LINEUP_HEADINGS = Object.freeze({
+  all: "探索全系列藏品",
+  keyboard: "哪款鍵盤最適合今天上手？",
+  keyboard_borrowed: "借用鍵盤與內膽記錄",
+  keycap: "探索鍵帽配色與高度",
+  keycap_artisan: "個性鍵帽一覽",
+  switch: "軸體庫存與手感明細",
+  mouse: "滑鼠配置一覽",
+  mousepad: "滑鼠墊材質與尺寸",
+  other: "其他精選配件",
+});
+
 function renderCategoryNav() {
   for (const button of document.querySelectorAll("[data-group]")) {
     const group = button.dataset.group;
@@ -361,9 +562,11 @@ function renderCategoryNav() {
     const countEl = button.querySelector(".category-count");
     if (countEl) countEl.textContent = String(count);
     const isActive = group === activeGroup;
-    button.setAttribute("aria-pressed", String(isActive));
-    if (isActive) button.setAttribute("aria-current", "page");
-    else button.removeAttribute("aria-current");
+    if (!button.classList.contains("brand-home-btn")) {
+      button.setAttribute("aria-pressed", String(isActive));
+      if (isActive) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
     button.hidden = group === "other" && count === 0;
   }
 
@@ -391,12 +594,26 @@ function renderCategoryNav() {
     }
   }
 
-  $("#collection-title").textContent =
+  const titleKey =
     activeGroup === "keyboard" && keyboardSection === "borrowed"
-      ? "借用鍵盤"
+      ? "keyboard_borrowed"
       : activeGroup === "keycap" && keycapSection === "artisan"
-        ? "個性"
-        : GROUP_LABELS[activeGroup];
+        ? "keycap_artisan"
+        : activeGroup;
+
+  $("#collection-title").textContent = HERO_TITLES[titleKey] || GROUP_LABELS[activeGroup] || "我的外設";
+  const lineupHeading = $("#lineup-heading");
+  if (lineupHeading) {
+    lineupHeading.textContent = LINEUP_HEADINGS[titleKey] || "探索全系列藏品";
+  }
+
+  const subtitle = $("#hero-subtitle");
+  if (subtitle) {
+    const kbTotal = records.filter((r) => categoryGroup(r.category) === "keyboard").length;
+    subtitle.textContent = records.length
+      ? `已收錄 ${records.length} 筆私人外設，包含 ${kbTotal} 把鍵盤。點選任意藏品即可開啟 Pixel 風格規格介紹、配色切換與 B 站內膽複製。`
+      : "點選右上角「新增外設」或匯入 JSON 備份，打造專屬你的 Google Store 風格外設展間。";
+  }
 }
 
 function createKeyboardCostsSection(record) {
@@ -436,7 +653,7 @@ function createKeyboardBuildsBlock(record) {
     const b = rawBuilds[0];
     const text = formatBuildForBilibili(b);
     const bar = el("div", undefined, "build-single-bar");
-    bar.append(el("span", b.label || "配置", "build-caption"));
+    bar.append(el("span", b.label || "內膽配置", "build-caption"));
 
     const copyBtn = el("button", "複製配置", "btn-mini");
     copyBtn.type = "button";
@@ -568,6 +785,19 @@ function syncModelDatalistAndOrganizeBadge() {
   }
 }
 
+function productHeadlinePrice(record) {
+  const borrowed = record.category === "借用鍵盤";
+  if (borrowed) {
+    const buildCount = getRecordBuilds(record).filter((b) => !isBuildEmpty(b)).length;
+    return buildCount > 0 ? `${buildCount} 組獨立內膽 · 借用展示` : "借用展示紀錄";
+  }
+  const costs = keyboardCosts(record);
+  if (costs) return `整把合計 ${money(costs.total, record.currency)}`;
+  if (record.price != null) return money(record.price, record.currency);
+  if (record.quantity != null) return `數量 ${record.quantity} 個`;
+  return record.inventory_status || STATUS_LABELS[record.status] || "私人收藏";
+}
+
 function populateProductCard(card, entry, allModelCount) {
   const items = entry.items;
   const isGrouped = items.length > 1;
@@ -582,58 +812,121 @@ function populateProductCard(card, entry, allModelCount) {
   const borrowedKeyboard = r.category === "借用鍵盤";
   const group = categoryGroup(r.category);
   const isKeyboard = group === "keyboard";
+  const finishKey = inferColorwayFinish(r.color || r.name, activeIndex);
+  const activeBuilds = isKeyboard ? getRecordBuilds(r).filter((b) => !isBuildEmpty(b)) : [];
 
   card.className = `card${borrowedKeyboard ? " borrowed-keyboard" : ""}`;
   card.replaceChildren();
 
-  const top = el("div", undefined, "card-top");
-  const topLeft = el("div", undefined, "card-top-left");
-  topLeft.append(el("span", r.category || "外設", "category"));
+  // 1. 棚拍視覺展台（參考 Google Store Pixel 卡片上方大圓角展品區，含左上角膠囊徽章）
+  const stageBtn = el("button", undefined, `product-stage wash-${finishKey}`);
+  stageBtn.type = "button";
+  stageBtn.setAttribute("aria-label", `開啟「${entry.name || r.name}」Pixel 風格產品介紹`);
+  stageBtn.addEventListener("click", () => openShowcase(entry, r.id));
 
+  const stageBadges = el("div", undefined, "stage-badges");
+  stageBadges.append(el("span", r.category || "外設", "pill-tag pill-tag--surface"));
   if (isKeyboard && (isGrouped || allModelCount > 1)) {
     const countNum = Math.max(items.length, allModelCount);
-    const modelBtn = el("button", `共 ${countNum} 把`, "model-group-pill");
-    modelBtn.type = "button";
-    modelBtn.title = "此款鍵盤包含多把不同配色（各自獨立計算內膽與總數），點擊檢視編輯";
-    modelBtn.addEventListener("click", () => openEditor(r));
-    topLeft.append(modelBtn);
+    stageBadges.append(el("span", `共 ${countNum} 把配色`, "pill-tag pill-tag--sky"));
   }
-
-  top.append(topLeft);
   if (STATUS_LABELS[r.status]) {
-    top.append(el("span", STATUS_LABELS[r.status], `badge ${r.status}`));
+    stageBadges.append(el("span", STATUS_LABELS[r.status], `badge ${r.status}`));
   }
 
-  card.append(top, el("h3", entry.name || r.name));
+  stageBtn.append(stageBadges, createHardwareVisual(r, finishKey, "card"));
+  card.append(stageBtn);
 
-  // 同款不同配色：單一產品卡內直接切換配色，各把鍵盤的內膽、價格與資訊完全分開
+  // 2. 產品標題與價格摘要（對齊「Pixel 11 Pro & Pro XL / $33,291 起」結構）
+  const headerBlock = el("div", undefined, "product-identity");
+  const titleBtn = el("button", entry.name || r.name, "product-title-btn");
+  titleBtn.type = "button";
+  titleBtn.addEventListener("click", () => openShowcase(entry, r.id));
+  const heading = el("h3", undefined, "product-title");
+  heading.append(titleBtn);
+
+  const priceLine = el("div", undefined, "product-price-line");
+  priceLine.append(el("span", productHeadlinePrice(r), "product-price mono"));
+  if (isKeyboard && activeBuilds.length > 0 && !borrowedKeyboard) {
+    priceLine.append(el("span", `${activeBuilds.length} 組內膽`, "pill-tag pill-tag--mint"));
+  }
+
+  headerBlock.append(heading, priceLine);
+
+  // 3. Google Store 標誌性圓形配色 Swatches（點擊即時切換棚拍塗裝、內膽與價格）
   if (isGrouped) {
-    const colorwayBar = el("div", undefined, "card-colorway-bar");
-    colorwayBar.setAttribute("role", "tablist");
-    colorwayBar.setAttribute("aria-label", `${entry.name || r.name} 配色切換`);
+    const swatchWrap = el("div", undefined, "swatch-wrap");
+    const swatchRow = el("div", undefined, "swatch-row");
+    swatchRow.setAttribute("role", "tablist");
+    swatchRow.setAttribute("aria-label", `${entry.name || r.name} 配色切換`);
 
     items.forEach((item, idx) => {
-      const tab = el("button", colorwayLabel(item, idx, items.length), "colorway-tab");
-      tab.type = "button";
-      tab.setAttribute("role", "tab");
-      tab.setAttribute("aria-selected", String(idx === activeIndex));
-      tab.addEventListener("click", () => {
+      const itemFinish = inferColorwayFinish(item.color || item.name, idx);
+      const label = colorwayLabel(item, idx, items.length);
+      const swatch = el("button", undefined, `color-swatch finish-${itemFinish}`);
+      swatch.type = "button";
+      swatch.setAttribute("role", "tab");
+      swatch.setAttribute("aria-selected", String(idx === activeIndex));
+      swatch.setAttribute("aria-label", label);
+      swatch.title = label;
+      swatch.addEventListener("click", () => {
         cardColorwaySelection.set(entry.key, item.id);
         populateProductCard(card, entry, allModelCount);
       });
-      colorwayBar.append(tab);
+      swatchRow.append(swatch);
     });
-    card.append(colorwayBar);
+
+    const activeColorText = [
+      colorwayLabel(r, activeIndex, items.length),
+      r.quantity != null ? `${r.quantity} 個` : "",
+      r.inventory_status,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    swatchWrap.append(swatchRow, el("span", activeColorText, "swatch-caption"));
+    headerBlock.append(swatchWrap);
+  } else {
+    const swatchWrap = el("div", undefined, "swatch-wrap");
+    const swatchRow = el("div", undefined, "swatch-row");
+    const singleDot = el("span", undefined, `color-swatch color-swatch--static finish-${finishKey}`);
+    singleDot.setAttribute("aria-hidden", "true");
+    swatchRow.append(singleDot);
+
+    const metaParts = [
+      r.color || "預設外觀",
+      r.quantity != null ? `${r.quantity} 個` : "",
+      r.inventory_status,
+    ].filter(Boolean);
+    swatchWrap.append(swatchRow, el("span", metaParts.join(" · "), "swatch-caption"));
+    headerBlock.append(swatchWrap);
   }
 
-  const colorLine = [
-    isGrouped ? "" : r.color,
-    r.quantity != null ? `${r.quantity} 個` : "",
-    r.inventory_status,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  if (colorLine) card.append(el("div", colorLine, "color"));
+  // 4. Google Store 雙主動作列：「探索介紹」曜石黑膠囊按鈕 + 「編輯 ❯」文字連結
+  const ctaRow = el("div", undefined, "product-cta-row");
+  const exploreBtn = el("button", "探索介紹", "btn btn--obsidian btn--sm");
+  exploreBtn.type = "button";
+  exploreBtn.addEventListener("click", () => openShowcase(entry, r.id));
+
+  const editLink = el("button", "編輯 ❯", "text-link-btn");
+  editLink.type = "button";
+  editLink.addEventListener("click", () => openEditor(r));
+
+  ctaRow.append(exploreBtn, editLink);
+  if (isKeyboard) {
+    const addColorBtn = el("button", "＋ 同款配色", "text-link-btn text-link-btn--blue");
+    addColorBtn.type = "button";
+    addColorBtn.title = "新增同款不同顏色與配置（獨立計為另一把鍵盤）";
+    addColorBtn.addEventListener("click", () => openNewColorway(r));
+    ctaRow.append(addColorBtn);
+  }
+
+  headerBlock.append(ctaRow);
+  card.append(headerBlock);
+
+  // 5. 規格分隔線與內嵌配置卡（呼應 Pixel 比較卡下方「設計」細線與圓角摘要區）
+  const divider = el("div", undefined, "card-spec-divider");
+  divider.append(el("span", isKeyboard ? "內膽與規格" : "規格與紀錄"));
+  card.append(divider);
 
   const body = el("div", undefined, "card-body");
 
@@ -670,47 +963,340 @@ function populateProductCard(card, entry, allModelCount) {
   const costs = createKeyboardCostsSection(r);
   if (costs) body.append(costs);
 
-  card.append(body);
-
-  const actions = el("div", undefined, "card-actions");
-  const links = el("div", undefined, "record-links");
-
   const linkCandidates = [
-    [actionVideoUrl, "↗ B 站開箱影片"],
-    [safeExternalUrl(r.reference_url, "reference"), "↗ 其他連結"],
+    [actionVideoUrl, "↗ B 站影片"],
+    [safeExternalUrl(r.reference_url, "reference"), "↗ 參考連結"],
     [
       ["keyboard", "mouse"].includes(group) ? safeExternalUrl(r.image_url, "image") : null,
-      "↗ 圖片／相簿",
+      "↗ 硬碟相簿",
     ],
-  ];
+  ].filter(([url]) => Boolean(url));
 
-  for (const [url, title] of linkCandidates) {
-    if (!url) continue;
-    const anchor = el("a", title);
-    anchor.href = url;
-    anchor.target = "_blank";
-    anchor.rel = "noopener noreferrer";
-    links.append(anchor);
+  if (linkCandidates.length) {
+    const links = el("div", undefined, "record-links");
+    for (const [url, title] of linkCandidates) {
+      const anchor = el("a", title);
+      anchor.href = url;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      links.append(anchor);
+    }
+    body.append(links);
   }
 
-  if (links.childElementCount) actions.append(links);
+  card.append(body);
+}
 
-  const btnGroup = el("div", undefined, "card-btn-group");
+// ============================================================================
+// 3b. Pixel 11 風格產品介紹彈窗（懸浮磨砂膠囊列 + 配色畫廊 + 內膽亮點 + 技術規格）
+// ============================================================================
+function renderShowcaseContent() {
+  if (!activeShowcase) return;
+  const { entry } = activeShowcase;
+  const items = entry.items;
+  let activeIndex = items.findIndex((it) => it.id === activeShowcase.activeRecord.id);
+  if (activeIndex < 0) activeIndex = 0;
+  const r = items[activeIndex];
+  activeShowcase.activeRecord = r;
+
+  const isGrouped = items.length > 1;
+  const group = categoryGroup(r.category);
+  const isKeyboard = group === "keyboard";
+  const borrowedKeyboard = r.category === "借用鍵盤";
+  const finishKey = inferColorwayFinish(r.color || r.name, activeIndex);
+  const rawBuilds = isKeyboard ? getRecordBuilds(r).filter((b) => !isBuildEmpty(b)) : [];
+
+  // 更新頂部懸浮磨砂膠囊產品列（參考 Pixel 11 官網截圖）
+  $("#showcase-bar-title").textContent = entry.name || r.name;
+  $("#showcase-bar-price").textContent = productHeadlinePrice(r);
+  $("#showcase-bar-sub").textContent = isGrouped
+    ? `${colorwayLabel(r, activeIndex, items.length)} · 共 ${items.length} 款配色`
+    : r.color || r.category || "個人收藏";
+
+  const host = $("#showcase-body");
+  host.replaceChildren();
+
+  // ---- Band 1: Pixel 11 配色與硬體主視覺區（每款顏色都有型，選你最愛就型） ----
+  const heroBand = el("section", undefined, `showcase-hero wash-${finishKey}`);
+  const heroLeft = el("div", undefined, "showcase-hero-left");
+
+  const eyebrowRow = el("div", undefined, "showcase-eyebrow-row");
+  eyebrowRow.append(el("span", r.category || "外設", "pill-tag pill-tag--surface"));
+  if (STATUS_LABELS[r.status]) {
+    eyebrowRow.append(el("span", STATUS_LABELS[r.status], `badge ${r.status}`));
+  }
+  if (isGrouped) {
+    eyebrowRow.append(el("span", `共 ${items.length} 把不同配色`, "pill-tag pill-tag--sky"));
+  }
+  heroLeft.append(eyebrowRow);
+
+  heroLeft.append(el("h2", entry.name || r.name, "showcase-hero-title"));
+
+  const heroLeadParts = [
+    r.color ? `外觀版本：${r.color}` : "",
+    isKeyboard && rawBuilds.length ? `收錄 ${rawBuilds.length} 組獨立內膽配置` : "",
+    r.inventory_status ? `目前狀態：${r.inventory_status}` : "",
+  ].filter(Boolean);
+  heroLeft.append(
+    el(
+      "p",
+      heroLeadParts.join(" · ") || "私人外設藏品專屬規格與配置總覽。",
+      "showcase-hero-lead"
+    )
+  );
+
+  // 圓形配色切換列（點擊即時切換整頁 Pixel 風格主題色與內膽資訊）
+  if (isGrouped) {
+    const swatchPanel = el("div", undefined, "showcase-swatches");
+    swatchPanel.append(el("span", "選擇配色版本（內膽與花費各自獨立計算）", "showcase-swatch-label"));
+    const swatchList = el("div", undefined, "swatch-row swatch-row--lg");
+    swatchList.setAttribute("role", "tablist");
+
+    items.forEach((item, idx) => {
+      const itemFinish = inferColorwayFinish(item.color || item.name, idx);
+      const label = colorwayLabel(item, idx, items.length);
+      const btn = el("button", undefined, `color-swatch color-swatch--lg finish-${itemFinish}`);
+      btn.type = "button";
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", String(idx === activeIndex));
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+      btn.addEventListener("click", () => {
+        cardColorwaySelection.set(entry.key, item.id);
+        activeShowcase.activeRecord = item;
+        renderShowcaseContent();
+        render();
+      });
+      swatchList.append(btn);
+    });
+
+    swatchPanel.append(
+      swatchList,
+      el("strong", colorwayLabel(r, activeIndex, items.length), "showcase-active-color")
+    );
+    heroLeft.append(swatchPanel);
+  }
+
+  // Hero 快捷操作列
+  const heroActions = el("div", undefined, "showcase-hero-actions");
   if (isKeyboard) {
-    const colorwayBtn = el("button", "＋ 同款配色", "card-sub-btn");
-    colorwayBtn.type = "button";
-    colorwayBtn.title = "新增同款不同顏色與配置（獨立計為另一把鍵盤）";
-    colorwayBtn.addEventListener("click", () => openNewColorway(r));
-    btnGroup.append(colorwayBtn);
+    const addColorBtn = el("button", "＋ 新增同款配色", "btn btn--outlined btn--sm");
+    addColorBtn.type = "button";
+    addColorBtn.addEventListener("click", () => {
+      $("#showcase").close();
+      openNewColorway(r);
+    });
+    heroActions.append(addColorBtn);
   }
 
-  const editBtn = el("button", "檢視／編輯", "card-edit-btn");
-  editBtn.type = "button";
-  editBtn.addEventListener("click", () => openEditor(r));
-  btnGroup.append(editBtn);
+  const singleVid = safeExternalUrl(
+    (rawBuilds.length === 1 ? rawBuilds[0].video_url : "") || r.video_url,
+    "video"
+  );
+  const driveImg = ["keyboard", "mouse"].includes(group) ? safeExternalUrl(r.image_url, "image") : null;
+  const refUrl = safeExternalUrl(r.reference_url, "reference");
 
-  actions.append(btnGroup);
-  card.append(actions);
+  for (const [url, text] of [
+    [singleVid, "↗ 觀看 B 站影片"],
+    [driveImg, "↗ 開啟硬碟相簿"],
+    [refUrl, "↗ 開啟參考連結"],
+  ]) {
+    if (!url) continue;
+    const link = el("a", text, "btn btn--surface btn--sm");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    heroActions.append(link);
+  }
+  if (heroActions.childElementCount) heroLeft.append(heroActions);
+
+  const heroRight = el("div", undefined, "showcase-hero-stage");
+  heroRight.append(createHardwareVisual(r, finishKey, "hero"));
+  if (r.color) {
+    heroRight.append(el("span", r.color, "showcase-stage-caption"));
+  }
+
+  heroBand.append(heroLeft, heroRight);
+  host.append(heroBand);
+
+  // ---- Band 2: 內膽配置亮點卡片區（暖奶油色底 × 大圓角特色卡片，參考 Pixel Tensor G6 雙欄卡） ----
+  if (isKeyboard && rawBuilds.length > 0) {
+    const buildsBand = el("section", undefined, "showcase-builds-band");
+    const bandHead = el("div", undefined, "showcase-band-head");
+    const headCopy = el("div");
+    headCopy.append(
+      el("span", "ACOUSTICS & BUILDS", "showcase-band-eyebrow mono"),
+      el(
+        "h3",
+        rawBuilds.length > 1 ? `共 ${rawBuilds.length} 組獨立內膽配置` : "專屬內膽配置",
+        "showcase-band-title"
+      )
+    );
+    bandHead.append(headCopy);
+
+    if (rawBuilds.length > 1) {
+      const copyAll = el("button", "複製全部內膽（B 站格式）", "btn btn--obsidian btn--sm");
+      copyAll.type = "button";
+      copyAll.addEventListener("click", () =>
+        copyText(
+          formatBuildsText(rawBuilds),
+          `已複製「${r.name}」全部 ${rawBuilds.length} 組內膽配置`,
+          copyAll
+        )
+      );
+      bandHead.append(copyAll);
+    }
+    buildsBand.append(bandHead);
+
+    const grid = el("div", undefined, `showcase-builds-grid${rawBuilds.length === 1 ? " is-single" : ""}`);
+    rawBuilds.forEach((b, idx) => {
+      const bCard = el("article", undefined, "showcase-build-card");
+      const title = b.label || (rawBuilds.length > 1 ? `內膽 ${idx + 1}` : "標準內膽配置");
+      const text = formatBuildForBilibili(b);
+      const vid = safeExternalUrl(b.video_url, "video");
+
+      const top = el("div", undefined, "showcase-build-top");
+      top.append(el("h4", title, "showcase-build-title"));
+      const tools = el("div", undefined, "showcase-build-tools");
+      if (vid) {
+        const a = el("a", "↗ B 站影片", "btn btn--outlined btn--xs");
+        a.href = vid;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        tools.append(a);
+      }
+      const copyBtn = el("button", "複製 B 站資訊欄", "btn btn--tonal btn--xs");
+      copyBtn.type = "button";
+      copyBtn.addEventListener("click", () =>
+        copyText(text, `已複製「${r.name} · ${title}」配置`, copyBtn)
+      );
+      tools.append(copyBtn);
+      top.append(tools);
+      bCard.append(top);
+
+      // 結構化規格膠囊列表
+      const specGrid = el("dl", undefined, "showcase-build-specs");
+      for (const def of BUILD_FIELDS) {
+        const val = String(b[def.key] || "").trim();
+        if (!val) continue;
+        const row = el("div", undefined, "showcase-spec-chip");
+        row.append(el("dt", def.label), el("dd", val));
+        specGrid.append(row);
+      }
+      if (specGrid.childElementCount) bCard.append(specGrid);
+
+      // 可直接框選的純文字預覽
+      bCard.append(el("pre", text, "showcase-bili-pre"));
+      grid.append(bCard);
+    });
+
+    buildsBand.append(grid);
+    host.append(buildsBand);
+  } else {
+    const plainCfg = displayConfiguration(r);
+    if (plainCfg) {
+      const cfgBand = el("section", undefined, "showcase-builds-band");
+      cfgBand.append(
+        el("span", "CONFIGURATION", "showcase-band-eyebrow mono"),
+        el("h3", "配置與規格說明", "showcase-band-title"),
+        el("div", plainCfg, "showcase-plain-config")
+      );
+      host.append(cfgBand);
+    }
+  }
+
+  // ---- Band 3: Google Store 官方兩欄式「技術規格」清單（純白底 × 1px #dadce0 分隔線） ----
+  const specsBand = el("section", undefined, "showcase-specs-band");
+  specsBand.append(el("h3", "詳細技術規格與紀錄", "showcase-specs-heading"));
+
+  const addSpecRow = (headingText, contentNodes) => {
+    const row = el("div", undefined, "spec-table-row");
+    row.append(el("h4", headingText, "spec-table-key"));
+    const valCol = el("div", undefined, "spec-table-val");
+    for (const node of contentNodes) valCol.append(node);
+    row.append(valCol);
+    specsBand.append(row);
+  };
+
+  // Row A: 外觀與基本資訊
+  const basicLines = [
+    ["型號名稱", r.name],
+    ["外設類別", r.category || "外設"],
+    ["顏色／外觀版本", r.color || "未填寫"],
+    ["收藏狀態", STATUS_LABELS[r.status] || (borrowedKeyboard ? "借用中" : "未設定")],
+    r.quantity != null ? ["數量", `${r.quantity} 個`] : null,
+    r.inventory_status ? ["使用／借用狀況", r.inventory_status] : null,
+  ].filter(Boolean);
+
+  addSpecRow(
+    "外觀與狀態",
+    basicLines.map(([k, v]) => {
+      const p = el("p", undefined, "spec-line");
+      p.append(el("span", `${k}：`, "spec-line-k"), el("span", v, "spec-line-v"));
+      return p;
+    })
+  );
+
+  // Row B: 價格與花費明細
+  if (!borrowedKeyboard) {
+    const factList = cardFacts(r);
+    const costs = keyboardCosts(r);
+    if (factList.length || costs) {
+      const nodes = [];
+      for (const [k, v] of factList) {
+        const p = el("p", undefined, "spec-line");
+        p.append(el("span", `${k}：`, "spec-line-k"), el("span", v, "spec-line-v mono"));
+        nodes.push(p);
+      }
+      if (costs) {
+        const subCost = createKeyboardCostsSection(r);
+        if (subCost) nodes.push(subCost);
+      }
+      addSpecRow("價格與花費明細", nodes);
+    }
+
+    // Row C: 預購與出貨排程
+    if (r.original_eta || r.current_eta || r.shipped_date || r.received_date) {
+      const etaNodes = [];
+      if ((r.status === "preorder" && (r.current_eta || r.original_eta)) || r.shipped_date) {
+        const timing = eta(r);
+        const box = el("div", timing.text, `eta${timing.late ? " late" : ""}`);
+        box.append(el("small", timing.sub));
+        etaNodes.push(box);
+      }
+      for (const [k, v] of [
+        ["原始預計出貨日", r.original_eta],
+        ["最新預計出貨日", r.current_eta],
+        ["實際出貨日", r.shipped_date],
+        ["實際到貨日", r.received_date],
+      ]) {
+        if (!v) continue;
+        const p = el("p", undefined, "spec-line");
+        p.append(el("span", `${k}：`, "spec-line-k"), el("span", v, "spec-line-v mono"));
+        etaNodes.push(p);
+      }
+      addSpecRow("預購與出貨排程", etaNodes);
+    }
+  }
+
+  // Row D: 備註
+  if (r.notes) {
+    addSpecRow("備註", [el("p", r.notes, "spec-notes")]);
+  }
+
+  host.append(specsBand);
+}
+
+function openShowcase(entry, activeId = null) {
+  const items = entry?.items || [];
+  if (!items.length) return;
+  const activeRecord = items.find((it) => it.id === activeId) || items[0];
+  activeShowcase = { entry, activeRecord };
+  renderShowcaseContent();
+  const dlg = $("#showcase");
+  if (!dlg.open) dlg.showModal();
+  const body = $("#showcase-body");
+  if (body) body.scrollTop = 0;
 }
 
 function render() {
@@ -773,7 +1359,7 @@ function render() {
     const empty = el("div", undefined, "empty");
     const hasFilters = Boolean(query || status || activeGroup !== "all");
     empty.append(
-      el("strong", records.length ? "沒有符合條件的外設" : "讓收藏從第一筆開始"),
+      el("strong", records.length ? "沒有符合條件的外設" : "讓展間從第一筆藏品開始"),
       el(
         "p",
         records.length
@@ -784,7 +1370,7 @@ function render() {
     );
     const actionsRow = el("div", undefined, "empty-actions");
     if (records.length && hasFilters) {
-      const resetBtn = el("button", "清除篩選條件", "btn btn--tinted btn--compact");
+      const resetBtn = el("button", "清除篩選條件", "btn btn--outlined btn--sm");
       resetBtn.type = "button";
       resetBtn.addEventListener("click", () => {
         activeGroup = "all";
@@ -794,12 +1380,12 @@ function render() {
       });
       actionsRow.append(resetBtn);
     }
-    const addBtn = el("button", records.length ? "＋ 新增外設" : "＋ 新增第一筆外設", "btn btn--prominent btn--compact");
+    const addBtn = el("button", records.length ? "＋ 新增外設" : "＋ 新增第一筆外設", "btn btn--obsidian btn--sm");
     addBtn.type = "button";
     addBtn.addEventListener("click", () => openEditor());
     actionsRow.append(addBtn);
     if (!records.length) {
-      const importBtn = el("button", "匯入 JSON", "btn btn--tinted btn--compact");
+      const importBtn = el("button", "匯入 JSON", "btn btn--tonal btn--sm");
       importBtn.type = "button";
       importBtn.addEventListener("click", () => $("#import-file").click());
       actionsRow.append(importBtn);
@@ -1692,12 +2278,23 @@ for (const button of document.querySelectorAll("[data-group], [data-keyboard], [
   });
 }
 
-const toggleSidebarBtn = $("#toggle-sidebar");
-const splitShell = $("#split-shell");
-if (toggleSidebarBtn && splitShell) {
-  toggleSidebarBtn.addEventListener("click", () => {
-    const collapsed = splitShell.classList.toggle("is-sidebar-collapsed");
-    toggleSidebarBtn.setAttribute("aria-expanded", String(!collapsed));
+const showcaseDialog = $("#showcase");
+if (showcaseDialog) {
+  let showcaseBackdropStart = false;
+  showcaseDialog.addEventListener("pointerdown", (event) => {
+    showcaseBackdropStart = event.target === showcaseDialog;
+  });
+  showcaseDialog.addEventListener("click", (event) => {
+    if (showcaseBackdropStart && event.target === showcaseDialog) {
+      showcaseDialog.close();
+    }
+    showcaseBackdropStart = false;
+  });
+  $("#showcase-close")?.addEventListener("click", () => showcaseDialog.close());
+  $("#showcase-edit")?.addEventListener("click", () => {
+    const rec = activeShowcase?.activeRecord;
+    showcaseDialog.close();
+    if (rec) openEditor(rec);
   });
 }
 
